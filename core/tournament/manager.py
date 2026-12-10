@@ -30,6 +30,15 @@ def _perms(member):
     return getattr(member, "guild_permissions", None)
 
 
+def is_admin(member) -> bool:
+    """Administrator permission or the server owner."""
+    perms = _perms(member)
+    guild = getattr(member, "guild", None)
+    if guild is not None and getattr(guild, "owner_id", None) == member.id:
+        return True
+    return bool(perms and getattr(perms, "administrator", False))
+
+
 def has_manage_guild(member) -> bool:
     perms = _perms(member)
     guild = getattr(member, "guild", None)
@@ -63,7 +72,8 @@ class TournamentManager:
         return await store.is_staff(self.db, t["tournament_id"], member.id)
 
     async def can_create(self, member) -> bool:
-        return has_manage_guild(member) or await self.bot.is_owner(member)
+        """Creating a tournament needs Administrator (or the server owner); the bot owner can always."""
+        return is_admin(member) or await self.bot.is_owner(member)
 
     async def actor_for(self, t: dict, member, source: str = "bot") -> Actor:
         return Actor(id=str(member.id), name=member.name, organizer=await self.is_organizer(t, member),
@@ -72,7 +82,7 @@ class TournamentManager:
     # ───────────────────────────────────────────────────────── running actions
     async def create(self, guild, member, name: str, source: str = "bot") -> dict:
         if not await self.can_create(member):
-            raise TournamentError("You need the **Manage Server** permission to create a tournament.")
+            raise TournamentError("You need the **Administrator** permission to create a tournament.")
         active = await store.active_for_guild(self.db, guild.id)
         if active is not None:
             raise TournamentError(f"**{active['name']}** is already running here — a server has one tournament at a "
@@ -686,21 +696,39 @@ class TournamentManager:
             reporter = getattr(self.bot, "report_error", None)
             if reporter:
                 try:
-                    await reporter(e, where=f"tournament result for match {mi.match_id}")
+                    await reporter(e, where="recording a tournament result", mi=mi, tournament=(info or {}).get("id"))
                 except Exception:
                     pass
 
+    async def table_picture(self, t: dict, only: str | None = None):
+        """The points table PNG as a discord.File (one pool with `only`), or None if it can't be drawn."""
+        try:
+            from core.tournament import images
+            tables, _, _ = await self.tables(t)
+            shown = {g: rows for g, rows in tables.items() if only is None or g.upper() == str(only).upper()} or tables
+            png = await asyncio.to_thread(images.render_table, t, shown)
+            import io
+            return discord.File(io.BytesIO(png), filename="table.png")
+        except Exception:
+            logger.exception("could not draw the points table")
+            return None
+
     async def _post_table_update(self, mi, t: dict, fx: dict):
-        """A short 'what this means' line in the match channel."""
+        """A short 'what this means' line in the match channel (with the points table picture after group games)."""
         try:
             if fx["stage"] == "group":
                 tables = (t.get("cache") or {}).get("standings") or {}
                 rows = tables.get(fx["group_name"], [])
                 top = " • ".join(f"{r['rank']}. {r['name']} ({r['points']})" for r in rows[:4])
                 if top:
-                    await mi.channel.send(embed=theme.embed(
-                        f"🏆 {t['name']} — table" + (f" (Pool {fx['group_name']})" if fx["group_name"] else ""),
-                        f"{top}\n-# Full table: `{P}tour table`", theme.GOLD))
+                    e = theme.embed(f"🏆 {t['name']} — table" + (f" (Pool {fx['group_name']})" if fx["group_name"] else ""),
+                                    f"{top}\n-# Full table: `{P}tour table`", theme.GOLD)
+                    file = await self.table_picture(t, only=fx["group_name"] or None)
+                    if file is not None:
+                        e.set_image(url=f"attachment://{file.filename}")
+                        await mi.channel.send(embed=e, file=file)
+                    else:
+                        await mi.channel.send(embed=e)
             else:
                 fresh = await store.get_fixture(self.db, fx["fixture_id"])
                 if fresh and fresh["winner_team_id"]:
@@ -776,7 +804,8 @@ class TournamentManager:
                 reporter = getattr(self.bot, "report_error", None)
                 if reporter:
                     try:
-                        await reporter(e, where=f"web task {task.get('id')} ({task.get('kind')})")
+                        await reporter(e, where=f"website action {task.get('kind')}", task_id=task.get("id"),
+                                       actor=task.get("actor_id"), payload=str(task.get("payload"))[:1500])
                     except Exception:
                         pass
             await self.db.execute("UPDATE web_tasks SET status = ?, result = ?, done_at = ? WHERE id = ?",

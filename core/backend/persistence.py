@@ -153,6 +153,9 @@ class Store:
         self._pending: dict[str, list] = {}
         self._tasks: dict[str, asyncio.Task] = {}
         self._finished: set[str] = set()
+        self._version: dict[str, int] = {}     # how many snapshots were queued per match
+        self._written: dict[str, int] = {}     # the newest snapshot written per match
+        self._urgent: set[str] = set()         # a flush is waiting: write without the pause
 
     # ------------------------------------------------------------- statements
     def _statements(self, mi) -> list:
@@ -199,10 +202,13 @@ class Store:
         if key in self._finished:
             return None
         try:
-            self._pending[key] = self._statements(mi)
+            stmts = self._statements(mi)
         except Exception:
             logger.exception("could not serialise match %s", key)
             return None
+        version = self._version.get(key, 0) + 1
+        self._version[key] = version
+        self._pending[key] = (version, stmts)
         task = self._tasks.get(key)
         if task is None or task.done():
             task = asyncio.create_task(self._writer(key))
@@ -211,21 +217,31 @@ class Store:
 
     async def _writer(self, key: str):
         while key in self._pending:
-            stmts = self._pending.pop(key)
+            version, stmts = self._pending.pop(key)
             try:
                 await self.db.batch(stmts)
             except Exception as e:
                 logger.warning("persisting match %s failed: %s", key, e)
-            if key in self._pending:
+            self._written[key] = version
+            if key in self._pending and key not in self._urgent:
                 await asyncio.sleep(self.min_interval)
+        self._urgent.discard(key)
 
     async def flush(self, mi):
+        """Write the match's current state now and wait for that write (not for later balls)."""
+        key = mi.match_id
         task = self.schedule(mi, force=True)
-        if task is not None:
-            try:
-                await asyncio.shield(task)
-            except Exception:
-                pass
+        if task is None:
+            return
+        want = self._version.get(key, 0)
+        self._urgent.add(key)
+        while self._written.get(key, 0) < want and key not in self._finished:
+            task = self._tasks.get(key)
+            if task is None or task.done():
+                if key not in self._pending:
+                    break
+                self._tasks[key] = asyncio.create_task(self._writer(key))
+            await asyncio.sleep(0.01)
 
     async def _drain(self, key: str):
         self._pending.pop(key, None)

@@ -149,12 +149,18 @@ async def test_manual_resume_permissions_and_day_counter():
     await asyncio.sleep(0.2)
     assert mi.overs * 6 + mi.balls_this_over == balls_at_stumps, "no play during stumps"
     await w.cmd("resume", outsider, ch)
-    assert "Only the host or a captain" in ch.messages[-1].text()
-    await w.cmd("resume", b[0], ch)     # a captain may start the next day
+    assert "Only the host, a captain or the bot owner" in ch.messages[-1].text()
+    await w.cmd("resume", b[0], ch)     # a captain asks for the next day...
+    assert "Both captains" in ch.messages[-1].text() and mi.stumps_called, "nothing happens until both confirm"
+    await w.cmd("resume", a[0], ch)     # a second request while one is waiting
+    assert "already waiting" in ch.messages[-1].text()
+    prompt = await w.confirm_resume(ch)  # ...the other captain confirms
     assert "Day 2" in ch.messages[-1].text()
+    assert "Both captains confirmed" in prompt.text()
     assert mi.crr_day == 2 and not mi.stumps_called and mi.overs_in_the_day == 0
     await wait_until(lambda: mi.stumps_called and mi.crr_day == 2)
     await w.cmd("nd", a[0], ch)
+    await w.confirm_resume(ch)
     await w.finish(mi)
     assert mi.result["type"] == "draw" and mi.crr_day == 3
 
@@ -163,14 +169,22 @@ async def test_manual_resume_permissions_and_day_counter():
 async def test_pause_and_resume():
     w, ch, mi, a, b = await new_match(innings_overs=0)
     await wait_until(lambda: mi.overs >= 1)
-    await w.cmd("pause", b[0], ch)
-    assert "Only the host" in ch.messages[-1].text()
-    await w.cmd("pause", a[0], ch)
+    await w.cmd("pause", a[1], ch)        # not host, not a captain
+    assert "Only the host, a captain" in ch.messages[-1].text()
+    await w.cmd("pause", b[0], ch)        # the other captain may pause
+    assert "paused by **B0**" in ch.messages[-1].text()
     await asyncio.sleep(0.4)
     frozen = (mi.overs, mi.balls_this_over)
     await asyncio.sleep(0.3)
     assert (mi.overs, mi.balls_this_over) == frozen
+    w.auto_next_day = False
     await w.cmd("resume", a[0], ch)
+    prompt = await w.confirm_resume(ch, captains=[])          # nobody confirms yet
+    assert mi.paused
+    await w.click(prompt, b[0], "Decline")
+    assert "declined" in prompt.text() and mi.paused
+    await w.cmd("resume", a[0], ch)
+    await w.confirm_resume(ch)
     await wait_until(lambda: (mi.overs, mi.balls_this_over) != frozen)
     mi.match_abandoned = True
     mi.interrupt.set()

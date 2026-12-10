@@ -5,7 +5,7 @@ import logging
 import random
 from core.backend.views.toss_view import TossView
 from core.backend.game import Game
-from core.backend.permissions import can_control
+from core.backend.permissions import can_control, can_pause, can_resume, is_bot_owner
 from core.config import config
 from core.ui import theme
 from core.ui.cards import innings_card_embed, InningsView
@@ -33,6 +33,61 @@ def start_problems(mi) -> list[str]:
     return problems
 
 
+async def run_toss(mi, channel, author) -> str | None:
+    """The toss, shared by the toss command and the lobby's Toss button. Returns an error message, or None."""
+    if author.id != mi.host.id:
+        return "Only the host can conduct the toss."
+    if mi.game_started:
+        return "The match has already started."
+    if not mi.teamA or not mi.teamB or not mi.teamA_captain or not mi.teamB_captain:
+        return "Both teams need at least one player (and a captain) before the toss."
+    mi.toss_winner = None
+    mi.batting_turn = mi.bowling_turn = None
+    user: discord.Member = random.choice([mi.teamA_captain, mi.teamB_captain])
+    toss_view = TossView(mi, None, user)
+    team = mi.team_settings['Team A name'] if user == mi.teamA_captain else mi.team_settings['Team B name']
+    e = discord.Embed(title="🪙 Toss time!",
+                      description=f"**{team}** captain {user.mention}, call it — **Heads** or **Tails**?",
+                      color=theme.GOLD)
+    toss_message = await channel.send(content=user.mention, embed=e, view=toss_view)
+    toss_view.message = toss_message
+    if is_cpu(user):
+        await toss_view.auto_call()
+    return None
+
+
+async def run_start(bot, mi, channel, author) -> str | None:
+    """Start the match, shared by the start command and the lobby's Start button. Returns an error, or None."""
+    if author.id != mi.host.id:
+        return "Only the host can start the match."
+    if mi.game_started:
+        return "The match has already started."
+    problems = []
+    if not mi.teamA or not mi.teamB:
+        problems.append("both teams need at least one player")
+    if not mi.match_settings['overs']:
+        problems.append(f"set the overs per day with `{config.prefix}so <overs>`")
+    if not mi.match_settings['days']:
+        problems.append(f"set the number of days with `{config.prefix}sd <days>`")
+    if not mi.toss_winner or not mi.batting_turn:
+        problems.append(f"do the toss with `{config.prefix}toss` and choose bat/bowl")
+    problems += start_problems(mi)
+    if problems:
+        return "Can't start yet: " + "; ".join(problems) + "."
+    if getattr(mi, "tournament", None):
+        problems = await bot.tournaments.before_start(mi)
+        if problems:
+            return "Can't start the tournament match yet: " + "; ".join(problems) + "."
+    maint = getattr(bot, "maintenance", None)
+    if maint is not None and maint.active and not await is_bot_owner(bot, author):
+        return maint.blocked_text()
+    mi.lobby_lock = True
+    await channel.send(f"Starting match! {theme.STADIUM}")
+    game = Game(None, mi)
+    await game.start_game()
+    return None
+
+
 def match(bot: commands.Bot):
 
     def get_match(ctx):
@@ -41,79 +96,35 @@ def match(bot: commands.Bot):
     @bot.command(name="toss", help="Conduct a toss to decide which team will bat or bowl first.", aliases=["t"])
     @commands.guild_only()
     async def toss(ctx: commands.Context):
-        match_instance = get_match(ctx)
-        if not match_instance:
+        mi = get_match(ctx)
+        if not mi:
             await ctx.send("No active match in this channel.")
             return
-        mi = match_instance
-        if ctx.author.id != mi.host.id:
-            await ctx.send("Only the host can conduct the toss.")
-            return
-        if mi.game_started:
-            await ctx.send("The match has already started.")
-            return
-        if not mi.teamA or not mi.teamB or not mi.teamA_captain or not mi.teamB_captain:
-            await ctx.send("Both teams need at least one player (and a captain) before the toss.")
-            return
-        mi.toss_winner = None
-        mi.batting_turn = mi.bowling_turn = None
-        user: discord.Member = random.choice([mi.teamA_captain, mi.teamB_captain])
-        toss_view = TossView(mi, None, user)
-        team = mi.team_settings['Team A name'] if user == mi.teamA_captain else mi.team_settings['Team B name']
-        e = discord.Embed(title="🪙 Toss time!",
-                          description=f"**{team}** captain {user.mention}, call it — **Heads** or **Tails**?",
-                          color=theme.GOLD)
-        toss_message = await ctx.send(content=user.mention, embed=e, view=toss_view)
-        toss_view.message = toss_message
-        if is_cpu(user):
-            await toss_view.auto_call()
+        problem = await run_toss(mi, ctx.channel, ctx.author)
+        if problem:
+            await ctx.send(problem)
 
     @bot.command(name="start", help="Start the ongoing match in the channel.", aliases=["s"])
     @commands.guild_only()
     async def start_match(ctx: commands.Context):
-        match_instance = get_match(ctx)
-        if not match_instance:
+        mi = get_match(ctx)
+        if not mi:
             await ctx.send("No active match in this channel.")
             return
-        mi = match_instance
-        if ctx.author.id != mi.host.id:
-            await ctx.send("Only the host can start the match.")
-            return
-        if mi.game_started:
-            await ctx.send("The match has already started.")
-            return
-        problems = []
-        if not mi.teamA or not mi.teamB:
-            problems.append("both teams need at least one player")
-        if not mi.match_settings['overs']:
-            problems.append(f"set the overs per day with `{config.prefix}so <overs>`")
-        if not mi.match_settings['days']:
-            problems.append(f"set the number of days with `{config.prefix}sd <days>`")
-        if not mi.toss_winner or not mi.batting_turn:
-            problems.append(f"do the toss with `{config.prefix}toss` and choose bat/bowl")
-        problems += start_problems(mi)
-        if problems:
-            await ctx.send("Can't start yet: " + "; ".join(problems) + ".")
-            return
-        if getattr(mi, "tournament", None):
-            problems = await ctx.bot.tournaments.before_start(mi)
-            if problems:
-                await ctx.send("Can't start the tournament match yet: " + "; ".join(problems) + ".")
-                return
-        mi.lobby_lock = True
-        await ctx.send(f"Starting match! {theme.STADIUM}")
-        game = Game(ctx, mi)
-        await game.start_game()
+        problem = await run_start(ctx.bot, mi, ctx.channel, ctx.author)
+        if problem:
+            await ctx.send(problem)
 
-    @bot.command(name="pause", help="Host: pause the match after the current ball.")
+    @bot.command(name="pause", aliases=["hold"],
+                 help="Host/captain/owner (and tournament organisers): pause the match after the current ball.")
     @commands.guild_only()
     async def pause_match(ctx: commands.Context):
         mi = get_match(ctx)
         if not mi or not mi.game_started:
             await ctx.send("There is no match in play here.")
             return
-        if ctx.author != mi.host:
-            await ctx.send("Only the host can pause the match.")
+        if not await can_pause(ctx.bot, mi, ctx.author):
+            await ctx.send("Only the host, a captain, a tournament organiser or the bot owner can pause the match.")
             return
         if mi.paused or mi.stumps_called:
             await ctx.send("The match is already paused.")
@@ -123,18 +134,23 @@ def match(bot: commands.Bot):
         mi.interrupt.set()
         if mi.game:
             mi.game.persist(force=True)
-        await ctx.send(f"⏸️ Match paused. Use `{config.prefix}resume` to continue — it's saved, so this can wait for days.")
+        await ctx.send(f"⏸️ Match paused by **{ctx.author.name}**. Use `{config.prefix}resume` to continue — both captains "
+                       f"confirm, and it's saved, so this can wait for days.")
 
     @bot.command(name="resume", aliases=["r", "nextday", "nd", "continue"],
-                 help="Host/captain: start the next day after stumps, or resume a paused match.")
+                 help="Host/captain/owner: resume a paused match or start the next day — both captains confirm.")
     @commands.guild_only()
-    async def resume_match(ctx: commands.Context):
+    async def resume_match(ctx: commands.Context, option: str = None):
         mi = get_match(ctx)
         if not mi or not mi.game_started or mi.game is None:
             await ctx.send("There is no match in play here.")
             return
-        if not can_control(mi, ctx.author):
-            await ctx.send("Only the host or a captain can resume the match.")
+        if not await can_resume(ctx.bot, mi, ctx.author):
+            await ctx.send("Only the host, a captain or the bot owner can resume the match.")
+            return
+        force = (option or "").lower() in ("force", "now", "-f")
+        if force and not await is_bot_owner(ctx.bot, ctx.author):
+            await ctx.send("Only the bot owner can skip the captains' confirmation.")
             return
         if mi.squad_check_view is not None and not (mi.paused or mi.stumps_called):
             await mi.squad_check_view.finish(ctx.author)
@@ -147,8 +163,10 @@ def match(bot: commands.Bot):
                 return
             await ctx.send("Play is already in progress.")
             return
-        what = mi.game.resume_play()
-        await ctx.send(what or "▶️ Resuming.")
+        from core.backend.views.resume_view import request_resume
+        text = await request_resume(mi, ctx.author, ctx.channel, force=force)
+        if text:
+            await ctx.send(text)
 
     @bot.command(name="score", aliases=["sb", "live"], help="Re-post the live scoreboard.")
     @commands.guild_only()

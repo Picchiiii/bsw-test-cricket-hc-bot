@@ -140,6 +140,49 @@ def get_player_suffix(player, match_instance):
     return " " + " ".join(suffixes) if suffixes else ""
 
 
+def tournament_stage_text(info: dict | None) -> str:
+    """'League • Pool A' / 'Semi-final' for a tournament match (empty for friendlies)."""
+    if not info:
+        return ""
+    try:
+        from core.tournament import logic
+        stage = logic.stage_label(info.get("stage") or "group")
+    except Exception:
+        stage = ""
+    if info.get("group"):
+        stage = (stage + " • " if stage else "") + f"Pool {info['group']}"
+    return stage
+
+
+def settings_lines(mi) -> list[str]:
+    """The rules players should know before the match starts (lobby card, +pl, +settings summary)."""
+    s = mi.match_settings
+    overs = s.get('overs') or 0
+    inn_cap = s.get('innings_overs')
+    if inn_cap is None:
+        inn_txt = f"{overs or '='} overs (same as a day)" if overs else "= overs per day"
+    else:
+        inn_txt = "no limit" if inn_cap == 0 else f"{inn_cap} overs"
+    cap = s.get("rep_run_cap") or 0
+    lines = [
+        f"🏏 Innings limit: **{inn_txt}** • Follow-on below **{s.get('follow_on_pct', 50)}%**",
+        f"📣 Declare after **{s.get('min_declare_overs', 0)}** overs • "
+        f"{'Last batter bats alone' if s.get('last_man_bats') else 'Innings ends with one batter left'}",
+        f"🎗️ Reps (R): max **{cap}** runs/innings" if cap else "🎗️ Reps (R): no run cap",
+    ]
+    lines[-1] += (" • can bowl" if s.get("rep_can_bowl") else " • can't bowl") + \
+        (f" • max {s['max_reps_per_team']}/team" if s.get("max_reps_per_team") else "") + \
+        (" • cap = retired out (wicket)" if s.get("rep_retire_counts_wicket", True) else " • cap = retired not out")
+    subs = s.get("max_subs_per_team") or 0
+    sub_txt = f"max **{subs}**/team" if subs else "no limit"
+    during = s.get("subs_during_match", config.game.get("subs_during_match", True))
+    lines.append(f"🔁 Substitutes: {sub_txt}{' • allowed during the match' if during else ' • lobby only'}")
+    lines.append(f"⏱️ **{s.get('ball_timeout')}s** per ball • AFK limit **{s.get('afk_max_strikes', 3)}** misses/innings"
+                 + (f" • bowler changed after {s['max_no_balls_per_over']} no-balls in an over"
+                    if s.get("max_no_balls_per_over") else ""))
+    return lines
+
+
 def lobby_embed(mi) -> discord.Embed:
     overs = mi.match_settings['overs']
     days = mi.match_settings['days']
@@ -151,7 +194,11 @@ def lobby_embed(mi) -> discord.Embed:
     if mi.game_started:
         status = "🏏 In play"
     info = getattr(mi, "tournament", None)
-    badge = (f"🏆 **{info['name']}** — match #{info['number']}\n" if info else "")
+    badge = ""
+    if info:
+        stage = tournament_stage_text(info)
+        badge = (f"🏆 **{info['name']}** — match **#{info['number']}**"
+                 + (f" • {stage}" if stage else "") + "\n")
     e = discord.Embed(
         title=f"{theme.STADIUM} {getattr(mi.channel, 'name', 'Match')} — Test Match Lobby",
         description=(
@@ -174,11 +221,8 @@ def lobby_embed(mi) -> discord.Embed:
     bench = [f"**{mi.team_name(s)}**: {', '.join(p.name for p in mi.bench[s])}" for s in ("A", "B") if mi.bench.get(s)]
     if bench:
         e.add_field(name="🪑 Bench (substitutes)", value=theme.truncate("\n".join(bench)), inline=False)
-    cap = mi.match_settings.get("rep_run_cap") or 0
-    if mi.reps:
-        e.add_field(name="🎗️ Rep rules", value=(f"Reps retire at **{cap}** runs" if cap else "No run cap for reps")
-                    + (" • reps **can** bowl" if mi.match_settings.get("rep_can_bowl") else " • reps **can't** bowl"),
-                    inline=False)
+    e.add_field(name="⚙️ Match settings" + (" (set by the tournament)" if info else ""),
+                value=theme.truncate("\n".join(settings_lines(mi))), inline=False)
     p = config.prefix
     steps = []
     if not overs:
@@ -188,7 +232,7 @@ def lobby_embed(mi) -> discord.Embed:
     if not mi.toss_winner:
         steps.append(f"`{p}toss`")
     steps.append(f"`{p}start`")
-    e.add_field(name="Next steps (host)", value=" → ".join(steps), inline=False)
+    e.add_field(name="Next steps (host)", value=" → ".join(steps) + "\n-# or use the buttons below", inline=False)
     elapsed = int(time.time() - mi.created_at)
     minutes, seconds = divmod(elapsed, 60)
     e.set_footer(text=theme.footer_text(f"Created {minutes} min {seconds} sec ago • (H) host (C) captain (R) rep (sub) substitute"))

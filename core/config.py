@@ -43,6 +43,20 @@ _GAME_DEFAULTS = {
     "cpu_matches_count": False,
     # post the public JSON match sheet as a file when a match ends
     "match_sheet_file": True,
+    # ── live scoreboard ──
+    # the live scoreboard is re-sent (old one deleted) at most this often, and only when the score changed;
+    # between re-sends the existing message is edited in place. 0 = always edit in place
+    "scoreboard_resend_seconds": 20,
+    # ── next player ──
+    # when a batter is out and the captain hasn't chosen who's next (+np), the captain gets this many seconds
+    # to pick before the bot sends the next player in the team list
+    "next_player_timeout": 20,
+    # ── resume ──
+    # both captains must confirm +resume within this many seconds, otherwise the request expires
+    "resume_confirm_seconds": 120,
+    # ── substitutes ──
+    # seconds the captain has to confirm a +sub with the Yes / No buttons
+    "sub_confirm_seconds": 60,
 }
 
 _ECONOMY_DEFAULTS = {
@@ -92,6 +106,53 @@ _TOURNAMENT_DEFAULTS = {
 }
 
 
+_LOG_DEFAULTS = {
+    # lowest level printed in the terminal: DEBUG | INFO | WARNING | ERROR
+    "console_level": "INFO",
+    # chatty libraries: only their warnings and errors are shown (and kept). httpx prints a line for every
+    # database request ("HTTP Request: POST …/v2/pipeline 200 OK") at INFO, so it is quiet by default
+    "quiet_loggers": ["httpx", "httpcore", "urllib3", "PIL", "aiohttp.access"],
+    # lowest level kept for the owner console on the website (bot_logs table)
+    "store_level": "INFO",
+    # how many log lines / error reports the database keeps (oldest are removed)
+    "keep_log_lines": 3000,
+    "keep_errors": 500,
+    # add one line per command used to the owner console (never printed in the terminal)
+    "log_commands": True,
+    # seconds between status updates for the website status page (heartbeat + uptime)
+    "status_seconds": 60,
+}
+
+_WEBHOOK_DEFAULTS = {
+    # the webhook URLs themselves are secrets: put them in .env (ERROR_WEBHOOK_URL, GUILD_WEBHOOK_URL,
+    # STATUS_WEBHOOK_URL). These switches turn each kind of post on or off.
+    "errors": True,
+    "guilds": True,
+    "status": True,
+    # the same error again within this many seconds is counted, not posted again
+    "error_repeat_seconds": 300,
+    # mention the bot owner(s) in error posts
+    "ping_owner_on_error": False,
+}
+
+_RANKING_DEFAULTS = {
+    # tournament matches a player needs before they appear in the rankings
+    "min_matches": 2,
+    # players without a tournament match for this many days drop out of the rankings (0 = never)
+    "inactive_days": 365,
+    # each older match counts this much less than the one after it (ICC-style weighted average)
+    "match_decay": 0.9,
+    # matches count half as much once they are this many days old
+    "half_life_days": 180,
+    # full rating only after this many matches (fewer matches = rating scaled down, like the ICC)
+    "full_rating_matches": 8,
+    # extra weight for knockout matches
+    "knockout_weight": 1.15,
+    "semi_weight": 1.25,
+    "final_weight": 1.4,
+}
+
+
 @dataclass(frozen=True)
 class Config:
     prefix: str
@@ -102,6 +163,9 @@ class Config:
     economy: dict = field(default_factory=dict)
     access: dict = field(default_factory=dict)
     tournament: dict = field(default_factory=dict)
+    log: dict = field(default_factory=dict)
+    webhooks: dict = field(default_factory=dict)
+    rankings: dict = field(default_factory=dict)
     owner_ids: tuple = ()
 
 
@@ -121,6 +185,12 @@ def _load() -> Config:
     access.update(raw.get("access", {}))
     tournament = dict(_TOURNAMENT_DEFAULTS)
     tournament.update(raw.get("tournament", {}))
+    log = dict(_LOG_DEFAULTS)
+    log.update(raw.get("logging", {}))
+    webhooks = dict(_WEBHOOK_DEFAULTS)
+    webhooks.update(raw.get("webhooks", {}))
+    rankings = dict(_RANKING_DEFAULTS)
+    rankings.update(raw.get("rankings", {}))
     owners = []
     for part in str(os.getenv("OWNER_IDS") or "").replace(";", ",").split(","):
         if part.strip().isdigit():
@@ -138,6 +208,9 @@ def _load() -> Config:
         economy=economy,
         access=access,
         tournament=tournament,
+        log=log,
+        webhooks=webhooks,
+        rankings=rankings,
         owner_ids=tuple(owners),
     )
 

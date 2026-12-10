@@ -62,7 +62,8 @@ def players(bot: commands.Bot):
         if ok:
             persist(match_instance)
 
-    @bot.command(name="players", aliases=["pl", "lobby"], help="Show the lobby / team lists.")
+    @bot.command(name="players", aliases=["pl", "lobby", "matchinfo", "mi"],
+                 help="The lobby before the start; during the match: scores, squads, settings and the match link.")
     @commands.guild_only()
     async def list_players(ctx: commands.Context):
         match_instance = ctx.bot.active_matches.get(ctx.channel.id)
@@ -71,6 +72,12 @@ def players(bot: commands.Bot):
             return
         if not match_instance.players:
             await ctx.send("No players have joined the match yet.")
+            return
+        if match_instance.game_started and match_instance.game is not None:
+            from core.ui.match_info import match_info_embed
+            from core.backend.views.utilites_view import MatchLinksView
+            view = MatchLinksView(match_instance, label="Live match page")
+            await ctx.send(embed=match_info_embed(match_instance), view=view if view.children else None)
             return
         await ctx.send(embed=lobby_embed(match_instance))
 

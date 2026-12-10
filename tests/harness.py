@@ -12,6 +12,8 @@ from core.backend.views.follow_on_view import FollowOnView
 from core.backend.views.toss_view import TossView
 from core.backend.views.batball_view import BatBallView
 from core.backend.views.stumps_view import StumpsView
+from core.backend.views.resume_view import ResumeConfirmView
+from core.commands.squad import SubConfirmView
 
 
 class Player:
@@ -68,7 +70,8 @@ class World:
         self.channels = []
         self.captain_mode = "pick"     # "pick" | "ignore"
         self.follow_on = True          # enforce follow-on when offered
-        self.auto_next_day = True      # press "Start next day" automatically
+        self.auto_next_day = True      # press "Start next day" (and both captains' Confirm) automatically
+        self.auto_confirm_subs = True  # the captain presses Yes on a substitution prompt
         self.events = []
 
     async def setup(self):
@@ -99,6 +102,24 @@ class World:
         if isinstance(view, StumpsView) and self.auto_next_day:
             mi = view.match_instance
             return self._click(view, msg, mi.host, "next_day", delay=0.01)
+        if isinstance(view, ResumeConfirmView) and self.auto_next_day:
+            return self._confirm_resume(view, msg)
+        if isinstance(view, SubConfirmView) and self.auto_confirm_subs:
+            return self._click(view, msg, self.bot.users.get(view.user_id), "yes", delay=0.002)
+
+    async def confirm_resume(self, channel, captains=None):
+        """Press Confirm for the captains on the newest resume request in `channel` (tests with auto_next_day off)."""
+        await wait_until(lambda: any(isinstance(m.view, ResumeConfirmView) and not m.view.is_finished()
+                                     for m in channel.messages), timeout=5)
+        msg = next(m for m in reversed(channel.messages) if isinstance(m.view, ResumeConfirmView))
+        for cap in list(msg.view.pending_captains() if captains is None else captains):
+            await self.click(msg, cap, "Confirm")
+        return msg
+
+    async def _confirm_resume(self, view, msg):
+        """Both captains press Confirm on a resume request (the auto_next_day behaviour)."""
+        for cap in list(view.pending_captains()):
+            await self._click(view, msg, cap, "confirm", delay=0.005)
 
     async def _pick(self, view, msg):
         await asyncio.sleep(0.003)
@@ -167,6 +188,7 @@ class World:
         return mi
 
     async def finish(self, mi, timeout=60):
+        await wait_until(lambda: mi.task is not None, timeout=timeout)   # e.g. a resume waiting for confirmation
         await asyncio.wait_for(mi.task, timeout)
         return mi
 

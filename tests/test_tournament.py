@@ -13,7 +13,7 @@ from util import run
 async def test_create_needs_permission_and_one_per_server():
     w, ch, admin = await world()
     pleb = Player(w, "Pleb")
-    assert "Manage Server" in await tour(w, pleb, ch, "create", "Nope")
+    assert "Administrator" in await tour(w, pleb, ch, "create", "Nope")
     assert "no tournament" in await tour(w, pleb, ch)
     out = await tour(w, admin, ch, "create", "Summer", "Cup")
     assert "Summer Cup created" in out

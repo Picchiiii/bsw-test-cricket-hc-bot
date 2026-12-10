@@ -7,9 +7,9 @@ prefix = "+"
 # Brand name shown in embeds / footers
 bot_name = "BSW Test Cricket"
 # Public URL of the Vercel website (leave "" to hide website links in embeds)
-website_url = "https://test-match-hand-cricket.vercel.app"
+website_url = "https://bsw-handcricket.vercel.app"
 # Support server invite (optional, shown in help)
-support_url = ""
+support_url = "https://discord.gg/jH5GgzzDX3"
 
 # Discord user IDs with owner powers (server whitelist, economy control).
 # Leave empty to use the owner of the Discord application. OWNER_IDS in .env adds to this list.
@@ -22,7 +22,11 @@ ball_timeout = 30
 selection_timeout = 30
 # Seconds for toss / bat-bowl / follow-on / declaration prompts
 decision_timeout = 120
-# Consecutive missed balls before AFK action (batter out / bowler replaced)
+# AFK limit: missed balls (in total, NOT in a row) in one innings before AFK action.
+#   Batter, 1st time: retires (not out) and the next batter comes in; the captain can send them back later.
+#   Batter, 2nd time: out AFK — it counts as a wicket for the bowling side.
+#   Bowler, 1st time: replaced for the rest of the over (may bowl again later).
+#   Bowler, 2nd time: replaced and can't bowl again in that innings.
 afk_max_strikes = 3
 # Overs that must be bowled in an innings before the batting captain may declare
 min_declare_overs = 5
@@ -37,10 +41,10 @@ max_overs = 90
 min_days = 1
 max_days = 5
 # Lobbies that never start are closed after this many minutes (0 = never)
-lobby_ttl_minutes = 60
+lobby_ttl_minutes = 30
 # false = innings ends when one batter is left (spec "last man standing" rule)
 # true  = the last batter bats alone, innings ends when every batter is out
-last_man_bats = false
+last_man_bats = true
 # Use the bot's custom application emojis (set false to fall back to unicode)
 use_custom_emojis = true
 
@@ -76,8 +80,27 @@ cpu_matches_count = false
 # Post the public JSON match sheet (match_<id>.json) with the result
 match_sheet_file = true
 
+# ── Live scoreboard ──
+# The live scoreboard is sent again at the bottom of the channel (the old one is deleted) when the score has
+# changed, at most once every this many seconds. In between, the existing scoreboard is edited in place.
+# 0 = never re-send, always edit in place.
+scoreboard_resend_seconds = 20
+
+# ── Next player (`+np @user`) ──
+# When a batter is out and the captain hasn't picked who's next with `+np`, the bot asks the captain and waits
+# this many seconds, then sends the next player from the team list.
+next_player_timeout = 20
+
+# ── Resume (`+resume`) ──
+# Both captains must press Confirm within this many seconds or the resume request expires.
+resume_confirm_seconds = 120
+
+# ── Substitutes ──
+# Seconds the captain has to confirm a `+sub` with the Yes / No buttons.
+sub_confirm_seconds = 60
+
 [economy]
-currency_name = "Coins"
+currency_name = "BSW Coins"
 currency_emoji = "🪙"
 start_balance = 500
 daily = 250
@@ -123,3 +146,52 @@ notify_owner_on_join = true
 web_poll_seconds = 3
 # How often (seconds) the bot sends fixture reminders and refreshes server roles/channels for the website
 housekeeping_seconds = 60
+
+# ─────────────────────────────────────────────────────────────
+#  Logging, webhooks and the status page
+# ─────────────────────────────────────────────────────────────
+[logging]
+# Lowest level printed in the terminal: DEBUG | INFO | WARNING | ERROR
+console_level = "INFO"
+# Chatty libraries: only their warnings/errors are shown. httpx logs every database request
+# ("HTTP Request: POST …/v2/pipeline 200 OK"), so it is muted here. Remove it to see those lines again.
+quiet_loggers = ["httpx", "httpcore", "urllib3", "PIL", "aiohttp.access"]
+# Lowest level kept for the owner console on the website
+store_level = "INFO"
+# How many log lines / error reports the database keeps (oldest are deleted)
+keep_log_lines = 3000
+keep_errors = 500
+# Log every command used (owner console only — never printed in the terminal)
+log_commands = true
+# Seconds between status updates for the website status page
+status_seconds = 60
+
+[webhooks]
+# The webhook URLs go in .env: ERROR_WEBHOOK_URL, GUILD_WEBHOOK_URL, STATUS_WEBHOOK_URL.
+# These switches turn each kind of post on or off.
+errors = true      # full error reports (command, user, server, match, traceback file)
+guilds = true      # the bot joined / left a server
+status = true      # the bot started / shut down
+# The same error again within this many seconds is counted, not posted again
+error_repeat_seconds = 300
+# Mention the bot owner(s) in error posts
+ping_owner_on_error = false
+
+# ─────────────────────────────────────────────────────────────
+#  Player rankings (ICC-style, from tournament matches only)
+# ─────────────────────────────────────────────────────────────
+[rankings]
+# Tournament matches a player needs before they are ranked
+min_matches = 2
+# Players without a tournament match for this many days drop out (0 = never)
+inactive_days = 365
+# Each older match counts this much less than the one after it
+match_decay = 0.9
+# A match counts half as much once it is this many days old
+half_life_days = 180
+# Full rating only after this many matches (fewer = rating scaled down)
+full_rating_matches = 8
+# Extra weight for knockout matches
+knockout_weight = 1.15
+semi_weight = 1.25
+final_weight = 1.4

@@ -1,4 +1,3 @@
-import logging
 import os
 from dotenv import load_dotenv
 
@@ -7,10 +6,10 @@ load_dotenv()
 from core.config import config
 from core.init import create_bot, load_commands
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-)
+from core.backend.telemetry import setup_logging
+
+# terminal output (chatty libraries like httpx are muted: see [logging] in config.toml) + owner-console buffer
+setup_logging()
 
 
 def main():

@@ -1,49 +1,17 @@
-import os
-import traceback
 import discord
 from discord.ext import commands
 import logging
 
 from core.backend.access import GuildNotAllowed
+from core.backend.moderation import UserBlacklisted
 from core.config import config
 from core.ui import theme
 
 logger = logging.getLogger(__name__)
 
 
-class WebhookErrorHandler():
-    """Posts unexpected errors to ERROR_WEBHOOK_URL (if set) so the developer sees them."""
-
-    def __init__(self, bot):
-        self.bot = bot
-        self.url = os.getenv("ERROR_WEBHOOK_URL", "").strip()
-        self._session = None
-
-    async def on_webhook_error(self, error: Exception, where: str = ""):
-        logger.error("error%s: %r", f" in {where}" if where else "", error)
-        if not self.url:
-            return
-        try:
-            import aiohttp  # ships with discord.py
-            if self._session is None or self._session.closed:
-                self._session = aiohttp.ClientSession()
-            webhook = discord.Webhook.from_url(self.url, session=self._session)
-            tb = "".join(traceback.format_exception(type(error), error, error.__traceback__))[-3500:]
-            e = discord.Embed(title=f"⚠️ {type(error).__name__}", description=f"**Where:** {where}\n```py\n{tb}\n```",
-                              color=theme.RED)
-            await webhook.send(embed=e, username=f"{config.bot_name} errors")
-        except Exception as e:  # never let error reporting crash anything
-            logger.warning("could not post to error webhook: %s", e)
-
-    async def close(self):
-        if self._session is not None and not self._session.closed:
-            await self._session.close()
-
-
 def error_handler(bot: commands.Bot):
-    reporter = WebhookErrorHandler(bot)
-    bot.report_error = reporter.on_webhook_error
-    bot.error_reporter = reporter
+    # error reports (webhook + website owner console) come from core/backend/telemetry.py
 
     @bot.event
     async def on_command_error(ctx: commands.Context, error: commands.CommandError):  # FIX: no stray `self`
@@ -67,6 +35,13 @@ def error_handler(bot: commands.Bot):
                     await ctx.send(access.denied_text(ctx.guild))
                 except discord.HTTPException:
                     pass
+        elif isinstance(error, UserBlacklisted):
+            mod = getattr(ctx.bot, "moderation", None)
+            if mod is not None and mod.should_tell(ctx.author.id):
+                try:
+                    await ctx.send(f"🚫 {ctx.author.mention}, you have been blocked from using **{config.bot_name}**.")
+                except discord.HTTPException:
+                    pass
         elif isinstance(error, commands.NotOwner):
             await ctx.send("Only the bot owner can use that command.")
         elif isinstance(error, commands.CommandOnCooldown):
@@ -79,7 +54,9 @@ def error_handler(bot: commands.Bot):
                 description="An unexpected error occurred. The developers have been notified.",
                 color=discord.Color.red()
             )
-            await reporter.on_webhook_error(error, where=f"command {ctx.command} in #{getattr(ctx.channel, 'name', 'DM')}")
+            error_id = await bot.telemetry.report(error, where=f"command {ctx.command}", ctx=ctx)
+            if error_id:
+                embed.set_footer(text=f"Error #{error_id}")
             try:
                 await ctx.send(embed=embed)
             except discord.HTTPException:

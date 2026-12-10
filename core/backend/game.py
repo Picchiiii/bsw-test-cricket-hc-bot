@@ -426,7 +426,7 @@ class Game:
             reporter = getattr(self.bot, "report_error", None)
             if reporter:
                 try:
-                    await reporter(e, where=f"match {mi.match_id} in #{getattr(mi.channel, 'name', mi.channel.id)}")
+                    await reporter(e, where=f"match loop ({mi.phase})", mi=mi)
                 except Exception:
                     pass
             await self.send(embed=theme.embed(
@@ -460,6 +460,8 @@ class Game:
         mi.last_wicket = None
         mi.afk_players = []
         mi.afk_warned_players = []
+        mi.afk_strikes = {}            # AFK counts start again every innings
+        mi.afk_hits = {}
         mi.innings_declared = False
         mi.declared = False
         mi.batting_order = []
@@ -499,7 +501,8 @@ class Game:
             return
         await self.queue_on_deck()
 
-        mi.scorecard_message = await self.send(embed=self.generate_scorecard_embed())
+        mi.scorecard_message = None        # keep the previous innings' last scoreboard; start a new one
+        await self.refresh_scorecard(resend=True)
         self.persist(force=True)
 
         while True:
@@ -595,16 +598,43 @@ class Game:
         e.set_footer(text=theme.footer_text(f"Use {config.prefix}scorecard {innings_no} for the full card"))
         await self.send(embed=e)
 
+    def links_view(self):
+        """Link button(s) under the live scoreboard / stumps card: the match page on the website."""
+        from core.backend.views.utilites_view import MatchLinksView
+        view = MatchLinksView(self.mi, label="Match page")
+        return view if view.children else None
+
+    def scoreboard_signature(self):
+        mi = self.mi
+        return (mi.innings, mi.score, mi.wickets, mi.overs, mi.balls_this_over)
+
     async def refresh_scorecard(self, resend: bool = False):
+        """Update the live scoreboard.
+
+        It is edited in place after every ball. When the score has changed and at least
+        `scoreboard_resend_seconds` have passed since it was last sent, it is sent again as a new message
+        (so it is always near the bottom of the channel) and the old one is deleted. `resend=True` forces it."""
         mi = self.mi
         embed = self.generate_scorecard_embed()
-        if mi.scorecard_message is not None and not resend:
+        every = float(config.game.get("scoreboard_resend_seconds", 20) or 0)
+        sig = self.scoreboard_signature()
+        now = time.monotonic()
+        due = bool(every) and sig != mi.scoreboard_sig and now - (mi.scoreboard_sent_at or 0) >= every
+        if mi.scorecard_message is not None and not resend and not due:
             try:
                 await mi.scorecard_message.edit(embed=embed)
                 return
             except discord.HTTPException:
                 pass
-        mi.scorecard_message = await self.send(embed=embed)
+        old = mi.scorecard_message
+        mi.scorecard_message = await self.send(embed=embed, view=self.links_view())
+        mi.scoreboard_sig = sig
+        mi.scoreboard_sent_at = now
+        if old is not None and mi.scorecard_message is not None and old is not mi.scorecard_message:
+            try:
+                await old.delete()
+            except Exception:
+                pass
 
     async def snapshot_innings(self, innings_no: int):
         """Write the closed-book history for this innings (spec §5.2, fixes B2)."""
@@ -647,6 +677,8 @@ class Game:
                 status = f"retired — substituted ({r.get('sub_by') or 'sub'})"
             elif r.get("retired") == "rep_cap":
                 status = "retired not out (rep limit)"
+            elif r.get("retired") == "afk":
+                status = "retired not out (AFK)"
             elif mi.curr_batsman is not None and mi.curr_batsman.id == pid and mi.phase == "innings":
                 status = "batting"
             else:
@@ -915,14 +947,34 @@ class Game:
         return eligible
 
     def get_eligible_batsmen(self) -> dict:
+        """Batters who can come in next, in team-list order: those who haven't batted first, then batters who
+        retired AFK (the captain can send them back)."""
         mi = self.mi
         rows = self.teams[mi.batting_turn]
         cur = mi.curr_batsman.id if mi.curr_batsman else None
-        return {pid: r for pid, r in rows.items()
-                if isinstance(pid, int) and not r["is_out"] and pid != cur and pid not in mi.batting_order
-                and not r.get("subbed_out") and mi.member(pid) is not None}
+        ok = {pid: r for pid, r in rows.items()
+              if isinstance(pid, int) and not r["is_out"] and pid != cur
+              and (pid not in mi.batting_order or r.get("retired") == "afk")
+              and not r.get("subbed_out") and mi.member(pid) is not None}
+        fresh = {pid: r for pid, r in ok.items() if r.get("retired") != "afk"}
+        fresh.update({pid: r for pid, r in ok.items() if r.get("retired") == "afk"})
+        return fresh
 
-    async def _send_selection(self, kind: str, data: dict, on_deck: bool):
+    def bowler_rotation(self, eligible: dict, after=None) -> list:
+        """Eligible bowler ids in team-list order, starting with the player after `after` (round robin)."""
+        mi = self.mi
+        order = [p.id for p in mi.team(mi.bowling_turn) if p.id in eligible]
+        order += [pid for pid in eligible if pid not in order]
+        if after is not None:
+            team_ids = [p.id for p in mi.team(mi.bowling_turn)]
+            if after.id in team_ids:
+                start = team_ids.index(after.id)
+                later = [pid for pid in team_ids[start + 1:] + team_ids[:start + 1] if pid in eligible]
+                order = later + [pid for pid in order if pid not in later]
+        return order
+
+    async def _send_selection(self, kind: str, data: dict, on_deck: bool, timeout: float | None = None,
+                              text: str | None = None):
         mi = self.mi
         side = mi.batting_turn if kind == "batsman" else mi.bowling_turn
         captain = self.captains[side]
@@ -938,10 +990,10 @@ class Game:
                 mi.nxt_bowler = member
             return None
         view = PlayerView(kind, data, captain, match_instance=mi, side=side,
-                          timeout=mi.match_settings['selection_timeout'])
+                          timeout=timeout or mi.match_settings['selection_timeout'])
         role = "batter" if kind == "batsman" else "bowler"
         when = " (on deck — they come in next)" if on_deck else ""
-        message = await self.send(f"{captain.mention}, Select your next {role}{when}:", view=view)
+        message = await self.send(text or f"{captain.mention}, Select your next {role}{when}:", view=view)
         view.message = message
         if message is None:
             await view.on_timeout()
@@ -956,7 +1008,10 @@ class Game:
         mi = self.mi
         if exclude_ids is None:
             exclude_ids = [mi.curr_bowler.id] if mi.curr_bowler else []
-        return await self._send_selection("bowler", self.get_eligible_bowlers(exclude_ids), on_deck)
+        eligible = self.get_eligible_bowlers(exclude_ids)
+        # list them in rotation order so the time-out pick is "the next bowler in the list"
+        eligible = {pid: eligible[pid] for pid in self.bowler_rotation(eligible, after=mi.curr_bowler)}
+        return await self._send_selection("bowler", eligible, on_deck)
 
     async def _await_pending(self, kind: str):
         view = self.mi.pending_views.pop(kind, None)
@@ -969,16 +1024,20 @@ class Game:
         if mi.nxt_batsman is None or mi.nxt_batsman.id not in eligible:
             if not eligible:
                 return False
-            mi.curr_batsman = mi.member(random.choice(list(eligible.keys())))
+            # nobody chosen: the next player in the team list comes in
+            mi.curr_batsman = mi.member(next(iter(eligible)))
         else:
             mi.curr_batsman = mi.nxt_batsman
         mi.zeros_by_batsman = 0   # FIX (B7): fresh batter gets a fresh dot-ball count
         mi.nxt_batsman = None
         mi.current_batter_stats = fresh_batter_stats()
-        mi.batting_order.append(mi.curr_batsman.id)
+        if mi.curr_batsman.id not in mi.batting_order:
+            mi.batting_order.append(mi.curr_batsman.id)
         r = self.row(mi.curr_batsman)
         if r is not None:
             r["batted"] = True
+            if r.get("retired") == "afk":
+                r["retired"] = None        # back from an AFK retirement
         return True
 
     def send_next_bowler(self, exclude_ids=None):
@@ -987,7 +1046,8 @@ class Game:
             exclude_ids = [mi.last_over_bowler.id] if mi.last_over_bowler else []
         eligible = self.get_eligible_bowlers(exclude_ids)
         if mi.nxt_bowler is None or mi.nxt_bowler.id not in eligible:
-            mi.curr_bowler = mi.member(random.choice(list(eligible.keys())))
+            # nobody chosen: the next bowler in the team list (round robin)
+            mi.curr_bowler = mi.member(self.bowler_rotation(eligible, after=mi.last_over_bowler or mi.curr_bowler)[0])
         else:
             mi.curr_bowler = mi.nxt_bowler
         mi.nxt_bowler = None
@@ -1021,19 +1081,36 @@ class Game:
         await self.send(content=f"{mi.curr_batsman.mention} {mi.curr_bowler.mention}", embed=embed)
 
     async def queue_on_deck(self):
-        """Ask captains for the on-deck batter / next over's bowler without blocking play."""
+        """Ask the bowling captain for the next over's bowler without blocking play.
+
+        The next batter is not asked for in advance: the batting captain chooses with `+np @player` at any time,
+        and if nobody has been chosen when a wicket falls the captain is asked then (see promote_next_batsman)."""
         mi = self.mi
-        if mi.nxt_batsman is None and "batsman" not in mi.pending_views:
-            await self.next_batsman()
         if mi.nxt_bowler is None and "bowler" not in mi.pending_views:
             await self.next_bowler()
 
     async def promote_next_batsman(self):
+        """Send in the next batter: the captain's `+np` choice, else ask the captain (next_player_timeout seconds),
+        else the next player in the team list."""
+        mi = self.mi
         await self._await_pending("batsman")
-        ok = self.send_next_batsman()
-        if ok:
-            await self.next_batsman()
-        return ok
+        eligible = self.get_eligible_batsmen()
+        if not eligible:
+            return False
+        if mi.nxt_batsman is None or mi.nxt_batsman.id not in eligible:
+            mi.nxt_batsman = None
+            secs = float(config.game.get("next_player_timeout", 20) or mi.match_settings['selection_timeout'])
+            captain = self.captains[mi.batting_turn]
+            first = mi.member(next(iter(eligible)))
+            view = await self._send_selection(
+                "batsman", eligible, on_deck=False, timeout=secs,
+                text=(f"{captain.mention if captain else ''} who bats next? Pick below or type "
+                      f"`{config.prefix}np @player` — in **{int(secs)}s** I'll send **{first.name if first else 'the next player'}** "
+                      f"(next in the list)."))
+            if view is not None:
+                await view.wait_done()
+                mi.pending_views.pop("batsman", None)
+        return self.send_next_batsman()
 
     async def promote_next_bowler(self):
         await self._await_pending("bowler")
@@ -1067,6 +1144,22 @@ class Game:
                 except Exception:
                     pass
 
+    def situation_text(self) -> str:
+        """Short match situation for DMs: score, lead/trail/target, day and innings."""
+        mi = self.mi
+        bat_name = mi.team_name(mi.batting_turn)
+        lines = []
+        past = [f"{c['team_name']} {c['runs']}/{c['wickets']}{'d' if c.get('declared') else ''}"
+                for n, c in sorted(mi.innings_scorecards.items()) if n != mi.innings]
+        if past:
+            lines.append("-# " + " • ".join(past))
+        lines.append(f"**{bat_name} {mi.score}/{mi.wickets}** ({mi.overs}.{mi.balls_this_over} ov) • "
+                     f"Day {mi.crr_day}/{mi.match_settings.get('days') or '?'} • Innings {mi.innings}")
+        situation = self.lead_trail_or_target()
+        if situation and mi.innings > 1:
+            lines.append(f"-# {situation}")
+        return "\n".join(lines)
+
     def _prompt_embed(self, role: str) -> discord.Embed:
         mi = self.mi
         bat_name = mi.team_name(mi.batting_turn)
@@ -1084,12 +1177,25 @@ class Game:
                 runs = (self.row(mi.curr_batsman) or {}).get("runs", 0)
                 tip += f"\nYou are a **rep (R)**: you retire at **{cap}** runs ({runs}/{cap})."
             color = theme.GREEN
+        bat_row = self.row(mi.curr_batsman) or {}
+        bowl_row = self.row(mi.curr_bowler) or {}
         e = discord.Embed(
             title=title,
-            description=(f"**{bat_name} {mi.score}/{mi.wickets}** ({mi.overs}.{mi.balls_this_over}) • "
-                         f"vs **{opp}**\n{tip}\n**Type your number here.**"),
+            description=(f"{self.situation_text()}\nvs **{opp}**\n{tip}\n**Type your number here.**"),
             color=color,
         )
+        e.add_field(name=f"{theme.BAT} {mi.curr_batsman.name}",
+                    value=f"{bat_row.get('runs', 0)} ({bat_row.get('balls', 0)})", inline=True)
+        e.add_field(name=f"{theme.BALL} {mi.curr_bowler.name}",
+                    value=f"{bowl_row.get('wickets', 0)}-{bowl_row.get('runs_given', 0)} "
+                          f"({theme.overs_str(bowl_row.get('balls_given', 0))})", inline=True)
+        this_over = self.format_over_timeline()
+        if this_over:
+            e.add_field(name="This over", value=theme.truncate(this_over), inline=False)
+        afk = mi.afk_strikes.get((mi.curr_bowler if role == "bowler" else mi.curr_batsman).id, 0)
+        if afk:
+            e.add_field(name="⚠️ AFK", value=f"You have missed **{afk}/{mi.match_settings.get('afk_max_strikes', 3)}** "
+                                            f"balls this innings — answer in time!", inline=False)
         e.set_footer(text=f"⏳ {mi.match_settings['ball_timeout']} seconds remaining")
         return e
 
@@ -1101,6 +1207,9 @@ class Game:
 
         bowl_embed = self._prompt_embed("bowler")
         bat_embed = self._prompt_embed("batsman")
+        # start listening BEFORE the prompts are sent, so a very quick reply can never be missed
+        bat_wait = None if is_cpu(batsman) else _PickWaiter(self, batsman)
+        bowl_wait = None if is_cpu(bowler) else _PickWaiter(self, bowler)
         bowl_message = None if is_cpu(bowler) else await self.safe_dm(bowler, embed=bowl_embed)
         bat_message = None if is_cpu(batsman) else await self.safe_dm(batsman, embed=bat_embed)
 
@@ -1110,10 +1219,13 @@ class Game:
         try:
             mi.awaiting_ball = True
             (bat_response, bat_msg), (bowl_response, bowl_msg) = await asyncio.gather(
-                self.cpu_response("batsman") if is_cpu(batsman) else self.wait_for_response(batsman, bat_message, timeout=timeout),
-                self.cpu_response("bowler") if is_cpu(bowler) else self.wait_for_response(bowler, bowl_message, timeout=timeout),
+                self.cpu_response("batsman") if is_cpu(batsman) else self.wait_for_response(batsman, bat_message, timeout=timeout, waiter=bat_wait),
+                self.cpu_response("bowler") if is_cpu(bowler) else self.wait_for_response(bowler, bowl_message, timeout=timeout, waiter=bowl_wait),
             )
         finally:
+            for w in (bat_wait, bowl_wait):
+                if w is not None:
+                    w.close()
             mi.awaiting_ball = False
             countdown_task.cancel()
             try:
@@ -1136,14 +1248,9 @@ class Game:
         if bat_response == INTERRUPTED or bowl_response == INTERRUPTED:
             return INTERRUPTED
 
-        # players who answered in time get their AFK strikes reset (consecutive misses only)
-        if bat_response is not None:
-            mi.afk_strikes[mi.curr_batsman.id] = 0
-        if bowl_response is not None:
-            mi.afk_strikes[mi.curr_bowler.id] = 0
-
-        # CASE 1: AFK HANDLING
+        # CASE 1: AFK HANDLING — misses are counted in total for the innings (they don't have to be in a row)
         if bat_response is None or bowl_response is None:
+            mi.log_ball(bat_response, bowl_response, "A")
             who_afk = []
             if bat_response is None:
                 who_afk.append(mi.curr_batsman)
@@ -1185,29 +1292,22 @@ class Game:
             return INTERRUPTED, None
         return cpu_mod.cpu_pick(role, mi), None
 
-    async def wait_for_response(self, player, message, timeout=30):
+    async def wait_for_response(self, player, message, timeout=30, waiter=None):
         """Wait for a 0-6 pick typed in DMs. Returns (value, message|None)."""
         mi = self.mi
+        if waiter is None:
+            waiter = _PickWaiter(self, player)
         if message is None:
             # couldn't DM this player -> counts as no response
+            waiter.close()
             await asyncio.sleep(0)
             return None, None
-        sent_at = getattr(message, "created_at", None)
+        early = waiter.prompt_sent(getattr(message, "created_at", None))
+        if early is not None:
+            waiter.close()
+            return int(early.content.strip()), early
 
-        def check(m: discord.Message):
-            if m.author.id != player.id or m.guild is not None:
-                return False
-            content = (m.content or "").strip()
-            if not content.isdigit():
-                return False
-            if sent_at is not None and m.created_at < sent_at:
-                return False
-            if int(content) > 6:
-                asyncio.create_task(self._reject(m))
-                return False
-            return True
-
-        msg_task = asyncio.create_task(self.bot.wait_for("message", check=check))
+        msg_task = waiter.task
         int_task = asyncio.create_task(mi.interrupt.wait())
         tasks = [msg_task, int_task]
         try:
@@ -1321,7 +1421,7 @@ class Game:
         from core.backend.lobby import get_player_suffix
         e = discord.Embed(
             title=f"📋 Squads — Day {mi.crr_day}, Innings {mi.innings}",
-            description=("These players are in the match. **Is anyone missing today?** The host or that team's "
+            description=("These players are in the match. **Is anyone missing today?** That team's "
                          f"captain can replace them: `{config.prefix}sub <player out> <player in>`.\n"
                          + ("A substitute can be anyone who isn't already in this match."
                             if not getattr(mi, "tournament", None) else
@@ -1479,13 +1579,14 @@ class Game:
         color = theme.GREEN if runs >= 4 else (theme.GREY if runs == 0 else theme.CREAM)
         headline = {0: "Dot ball", 4: "FOUR! 🔥", 6: "SIX! 🚀"}.get(runs, f"{runs} run{'s' if runs != 1 else ''}")
         r = self.row(mi.curr_batsman) or {}
+        situation = self.situation_text()
         bat_e = discord.Embed(
             description=(f"**{headline}**\nBowler's Last Action: **{bowl_response}**\n"
-                         f"Your Score: **{r.get('runs', 0)} ({r.get('balls', 0)})**\n{self._dm_timeline('batsman')}"),
+                         f"Your Score: **{r.get('runs', 0)} ({r.get('balls', 0)})**\n{self._dm_timeline('batsman')}\n\n{situation}"),
             color=color)
         bowl_e = discord.Embed(
             description=(f"**{headline}**\nBatter's Last Action: **{bat_response}**\n"
-                         f"Batter Score: **{r.get('runs', 0)} ({r.get('balls', 0)})**\n{self._dm_timeline('bowler')}"),
+                         f"Batter Score: **{r.get('runs', 0)} ({r.get('balls', 0)})**\n{self._dm_timeline('bowler')}\n\n{situation}"),
             color=color)
         await self.safe_dm(mi.curr_batsman, embed=bat_e)
         await self.safe_dm(mi.curr_bowler, embed=bowl_e)
@@ -1573,6 +1674,7 @@ class Game:
     async def handle_dismissal(self, bat_response, bowl_response=None):
         mi = self.mi
         bowl_response = bat_response if bowl_response is None else bowl_response
+        mi.log_ball(bat_response, bowl_response, "W")
         mi.wickets += 1
         mi.balls_this_over += 1
         mi.over_wickets += 1
@@ -1608,6 +1710,8 @@ class Game:
 
     async def handle_four_ball_dismissal(self, bowler_response, method: str = "four_zeros"):
         mi = self.mi
+        if method != "afk_timeout":           # an AFK dismissal was already logged as the missed ball
+            mi.log_ball(0, bowler_response, "W")
         mi.wickets += 1
         mi.balls_this_over += 1
         mi.over_wickets += 1
@@ -1634,7 +1738,8 @@ class Game:
 
         if method == "afk_timeout":
             title = "Batter is Out — AFK!"
-            desc = f"**{mi.curr_batsman.name}** didn't respond and has been given out."
+            desc = (f"**{mi.curr_batsman.name}** reached the AFK limit for the second time and has been given out "
+                    f"— the wicket goes to **{mi.team_name(mi.bowling_turn)}**.")
             self._commentary(f"{mi.curr_batsman.name} is out — AFK.")
         else:
             title = "Batter is Out by Four 0s!"
@@ -1643,24 +1748,76 @@ class Game:
         await self._after_wicket(title, desc)
 
     async def handle_afk(self, afk_players):
-        """Strike-based AFK handling, branching by role (spec §8.1, fixes B13)."""
+        """AFK handling. Misses are counted in total for the innings — they don't have to be in a row.
+
+        Batter reaching the limit: 1st time retires (not out) and the next batter comes in — the captain can send
+        them back later; 2nd time they are out AFK (a wicket for the bowling side).
+        Bowler reaching the limit: 1st time replaced for the rest of the over; 2nd time replaced and barred from
+        bowling for the rest of the innings."""
         mi = self.mi
-        max_strikes = mi.match_settings.get('afk_max_strikes', 3)
-        for player in afk_players:
-            mi.afk_strikes[player.id] = mi.afk_strikes.get(player.id, 0) + 1
-            strikes = mi.afk_strikes[player.id]
+        limit = mi.match_settings.get('afk_max_strikes', 3)
+        roles = [(p, "bat" if p == mi.curr_batsman else "bowl") for p in afk_players]
+        for player, role in roles:
+            count = mi.afk_strikes.get(player.id, 0) + 1
+            mi.afk_strikes[player.id] = count
             if player not in mi.afk_warned_players:
                 mi.afk_warned_players.append(player)
-            if strikes < max_strikes:
-                await self.send(f"⏱️ {player.mention} did not respond (strike {strikes}/{max_strikes}). "
-                                f"The ball will be replayed.")
+            if count < limit:
+                await self.send(f"⏱️ {player.mention} did not respond — AFK **{count}/{limit}** this innings "
+                                f"(misses don't have to be in a row). The ball will be replayed.")
                 continue
             mi.afk_strikes[player.id] = 0
-            if player == mi.curr_batsman:
-                await self.send(f"🚫 {player.mention} has been AFK for {max_strikes} balls in a row.")
-                await self.handle_afk_dismissal(player)
-            elif player == mi.curr_bowler:
-                await self.replace_afk_bowler(player)
+            hits = mi.afk_hits.get(player.id, 0) + 1
+            mi.afk_hits[player.id] = hits
+            if role == "bat":
+                if player != mi.curr_batsman:
+                    continue
+                if hits == 1:
+                    await self.retire_afk_batter(player, limit)
+                else:
+                    await self.send(f"🚫 {player.mention} has reached **{limit}** AFKs again — given out AFK.")
+                    await self.handle_afk_dismissal(player)
+            else:
+                if player != mi.curr_bowler:
+                    continue
+                if hits == 1:
+                    await self.replace_afk_bowler(
+                        player, ban=False,
+                        reason=(f"🚫 {player.mention} has missed **{limit}** balls this innings — a new bowler must be "
+                                f"chosen to finish the over. They can bowl again later, but another {limit} AFKs "
+                                f"and they can't bowl again this innings."))
+                else:
+                    await self.replace_afk_bowler(
+                        player, ban=True,
+                        reason=(f"🚫 {player.mention} has reached **{limit}** AFKs again — replaced, and they can't "
+                                f"bowl again this innings."))
+
+    async def retire_afk_batter(self, player, limit: int):
+        """First time a batter reaches the AFK limit: they retire (not out) and the next batter comes in."""
+        mi = self.mi
+        others = self.get_eligible_batsmen()
+        if not others:
+            await self.send(embed=theme.embed(
+                "⚠️ AFK", f"{player.mention} has missed **{limit}** balls, but there is nobody else to bat, so they stay "
+                          f"in. If they reach **{limit}** AFKs again they'll be given out.", theme.GOLD))
+            return
+        r = self.row(player)
+        if r is not None:
+            r["retired"] = "afk"
+        self._commentary(f"{player.name} retires — AFK ({limit} missed balls).")
+        e = discord.Embed(
+            title="🚫 AFK — batter retires",
+            description=(f"**{player.name}** has missed **{limit}** balls this innings and retires (**not out**).\n"
+                         f"The captain can send them back later with `{config.prefix}np @{player.name}` — but if they "
+                         f"reach **{limit}** AFKs again they'll be given **out**."),
+            color=theme.GOLD)
+        e.add_field(name="Score", value=f"{mi.score}/{mi.wickets} ({theme.overs_str(mi.overs * 6 + mi.balls_this_over)})")
+        await self.send(embed=e)
+        await self.safe_dm(player, embed=discord.Embed(
+            description=f"You missed **{limit}** balls and have been retired (not out). Your captain can send you back "
+                        f"in later — stay active!", color=theme.GOLD))
+        if await self.promote_next_batsman():
+            await self.send(f"{theme.BAT} {mi.curr_batsman.mention} walks out to bat.")
 
     async def handle_afk_dismissal(self, afk_player):
         if afk_player == self.mi.curr_batsman:
@@ -1703,6 +1860,7 @@ class Game:
 
     async def handle_noball(self, bat_response=None):
         mi = self.mi
+        mi.log_ball(bat_response, 0, "NB")
         mi.score += 1
         mi.extras += 1
         mi.over_runs += 1
@@ -1748,6 +1906,7 @@ class Game:
     async def add_score(self, bat_response, bowl_response):
         mi = self.mi
         runs = self.capped_runs(int(bat_response))   # reps can't score past their cap
+        mi.log_ball(int(bat_response), int(bowl_response), str(runs))
         mi.score += runs
         mi.over_runs += runs
         mi.current_batter_stats["runs"] += runs
@@ -1952,11 +2111,13 @@ class Game:
                 logger.exception("failed to record match stats")
                 reporter = getattr(self.bot, "report_error", None)
                 if reporter:
-                    await reporter(e, where=f"recording match {mi.match_id}")
+                    await reporter(e, where="recording match stats", mi=mi)
         mi.rewards = rewards
         mgr = getattr(self.bot, "tournaments", None)
         if mgr is not None and getattr(mi, "tournament", None):
             await mgr.on_match_finished(mi)        # fixture result, table, bracket (never raises)
+            from core.tournament import rankings
+            await rankings.refresh_safe(self.bot.db)   # ICC-style player rankings (tournament matches only)
         from core.backend.views.utilites_view import MatchLinksView
         view = MatchLinksView(mi)
         embed = self.generate_result_embed(rewards)
@@ -2011,3 +2172,53 @@ class Game:
                 await store.finish(mi)
             except Exception:
                 logger.exception("failed to finalise match storage")
+
+
+class _PickWaiter:
+    """Listens for a player's 0-6 DM pick from *before* the prompt is sent.
+
+    A reply that arrives while the prompt is still being sent is kept, then accepted once the prompt's timestamp
+    is known (so a number typed before the prompt was shown is still ignored)."""
+
+    def __init__(self, game: "Game", player):
+        self.game = game
+        self.player = player
+        self.prompt_at = None
+        self.ready = False
+        self.early = []
+        self.task = asyncio.create_task(game.bot.wait_for("message", check=self.check))
+
+    def _is_pick(self, m) -> bool:
+        if m.author.id != self.player.id or m.guild is not None:
+            return False
+        return (m.content or "").strip().isdigit()
+
+    def check(self, m) -> bool:
+        if not self._is_pick(m):
+            return False
+        if not self.ready:
+            self.early.append(m)
+            return False
+        if self.prompt_at is not None and m.created_at < self.prompt_at:
+            return False
+        if int(m.content.strip()) > 6:
+            asyncio.create_task(self.game._reject(m))
+            return False
+        return True
+
+    def prompt_sent(self, created_at):
+        """The prompt is out. Returns a valid reply that already arrived, if any."""
+        self.prompt_at = created_at
+        self.ready = True
+        for m in self.early:
+            if created_at is not None and m.created_at < created_at:
+                continue
+            if int(m.content.strip()) > 6:
+                asyncio.create_task(self.game._reject(m))
+                continue
+            return m
+        return None
+
+    def close(self):
+        if not self.task.done():
+            self.task.cancel()

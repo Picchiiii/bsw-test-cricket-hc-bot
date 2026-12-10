@@ -28,7 +28,7 @@ def _pages():
         f"`{p}join` / `{p}j` — join (`{p}join rep` = join as a representative **(R)**)\n"
         f"`{p}join sub A|B` — sit on a team's bench as a substitute\n"
         f"`{p}leave` / `{p}l` — leave before the start\n"
-        f"`{p}players` / `{p}pl` — lobby & teams\n"
+        f"`{p}players` / `{p}pl` — lobby & teams (during a match: score, settings, squads and the match link)\n"
         f"`{p}so <{g['min_overs']}-{g['max_overs']}>` — overs per day\n"
         f"`{p}sd <{g['min_days']}-{g['max_days']}>` — number of days\n"
         f"`{p}ctn <A|B> <name>` — rename a team\n"
@@ -39,7 +39,9 @@ def _pages():
         f"`{p}ch @user` — hand over host\n"
         f"`{p}settings` — advanced rules (innings over cap, follow-on %, timers, rep run cap…)\n"
         f"`{p}cpu add [A|B] [n]` / `{p}cpu remove <name|all>` — CPU players (friendlies)\n"
-        f"`{p}yeet` — delete the lobby / abandon the match"))
+        f"`{p}yeet` — delete the lobby / abandon the match\n\n"
+        "The lobby card shows the tournament and match number (for tournament matches) and every match setting, "
+        "with buttons: **Join Match**, **Leave**, **Lock/Unlock**, **Toss** and **Start** (the last three are host-only)."))
 
     pages["play"] = ("🏏", "Playing a match", (
         f"`{p}toss` — host starts the toss\n"
@@ -48,14 +50,30 @@ def _pages():
         f"from dropdowns (auto-picked after {g['selection_timeout']}s).\n\n"
         f"**Each ball:** the batter and bowler get a DM. Type a number **0–6** in the DM within "
         f"**{g['ball_timeout']}s**. Picks are blind.\n\n"
-        f"`{p}score` — re-post the live scoreboard\n"
+        f"`{p}score` — re-post the live scoreboard (it also moves to the bottom of the chat by itself when the "
+        f"score changes, at most every {g.get('scoreboard_resend_seconds', 20)}s)\n"
+        f"`{p}np @player` — captain picks the next batter (batting side) or next over's bowler (bowling side). "
+        f"If a batter is out and nobody was picked, the captain gets {g.get('next_player_timeout', 20)}s, then the next "
+        f"player in the list goes in\n"
         f"`{p}scorecard [innings]` / `{p}sc` — full batting & bowling card\n"
         f"`{p}declare` / `{p}dec` — batting captain declares\n"
-        f"`{p}pause` — host pauses after the current ball\n"
-        f"`{p}resume` / `{p}nd` — next day after stumps, or resume a pause\n"
+        f"`{p}pause` — host, captains, tournament organisers or the bot owner pause after the current ball\n"
+        f"`{p}resume` / `{p}nd` — next day after stumps, or resume a pause (host, captain or bot owner). "
+        f"**Both captains** must press Confirm within {int(g.get('resume_confirm_seconds', 120)) // 60} minutes\n"
         f"`{p}instance` / `{p}show <thing>` — match details\n"
-        f"`{p}sub <out> <in> [rep]` — host/captain brings in a squad player (lobby or mid-match)\n"
+        f"`{p}sub <out> <in> [rep]` — that team's captain (or the bot owner) brings in a player, after a Yes/No check\n"
         f"`{p}matchsheet [match id]` — download the public JSON match sheet"))
+
+    pages["live"] = ("📡", "During a match", (
+        f"`{p}mstats [@player]` / `{p}ms` — their batting & bowling in this match (+ tournament totals in a tournament match)\n"
+        f"`{p}timeline [@player] [bat|bowl]` / `{p}tl` — their last 12 balls (batting or bowling, whichever fits)\n"
+        f"`{p}prevovers [@player] [bat|bowl]` / `{p}po` — their previous overs, ball by ball\n"
+        f"`{p}h2h @batter @bowler` — batter v bowler in this match\n"
+        f"`{p}comm [count]` — recent commentary\n"
+        f"`{p}squads` / `{p}xi` — both XIs: batted, yet to bat, bowling figures\n"
+        f"`{p}required` / `{p}req` — runs needed, wickets left, overs left today and in the match\n"
+        f"`{p}np @player` — captain picks who goes next\n\n"
+        "Ball DMs show the score, the situation (lead/target), this over and your AFK count."))
 
     pages["squad"] = ("🎗️", "Reps, subs & CPUs", (
         "**Representatives (R)**\n"
@@ -66,7 +84,8 @@ def _pages():
         f"• Reps **don't bowl** unless `{p}settings rep_can_bowl 1`. A side needs at least one non-rep to start\n"
         "• Reps are shown as **(R)** on every scorecard and the website\n\n"
         "**Substitutes**\n"
-        f"• `{p}sub <out> <in>` — host or that team's captain. **Friendly:** anyone who isn't already in the match. "
+        f"• `{p}sub <out> <in>` — that team's captain or the bot owner, confirmed with **Yes/No**. Players from the "
+        f"other team can't be brought in. **Friendly:** anyone who isn't already in the match. "
         f"**Tournament:** a player from the team's registered squad (organisers can allow outsiders with `{p}tour subs on`)\n"
         "• When play resumes (next day or after a pause) the bot shows both squads first — sub anyone who isn't "
         "there today, then press **Start play**\n"
@@ -99,12 +118,17 @@ def _pages():
         "score, the leading captain may make them bat again.\n\n"
         "**Results** — chase the target in the 4th innings to win by wickets; bowl them out to win by runs; "
         "lead on aggregate after the 3rd innings to win by **an innings**; level scores all out = **Tie**.\n\n"
-        f"**AFK** — miss {g['afk_max_strikes']} balls in a row: batter is given out, bowler is replaced."))
+        f"**AFK** — misses are counted **in total** (not in a row) and reset each innings. A batter who reaches "
+        f"{g['afk_max_strikes']} is **retired** and the next player comes in; the captain can send them back later "
+        f"(`{p}np`). Reaching {g['afk_max_strikes']} again → **out (AFK)**, the wicket goes to the bowling side. "
+        f"A bowler who reaches {g['afk_max_strikes']} is replaced for the rest of the over (they may bowl later); "
+        f"the second time they can't bowl again that innings."))
 
     pages["tournament"] = ("🏆", "Tournaments", (
         "Run a full tournament in your server — teams, pools, fixtures, points table, knockout bracket and "
         "tournament stats. **One tournament per server at a time.**\n\n"
-        f"**Organisers** (Manage Server, or the tournament's organiser role)\n"
+        f"**Creating** needs the **Administrator** permission. **Organisers**: the host, Manage Server, the "
+        f"tournament's organiser role or staff. The bot owner can `{p}tour takeover`.\n"
         f"`{p}tour create <name>` → `{p}tour set format league|groups|knockout` → `{p}tour open` → `{p}tour start`\n"
         f"`{p}tour settings` • `{p}tour schedule <no> <time>` • `{p}tour result <no> <team|draw|tie|nr>`\n\n"
         f"**Players & captains**\n"
@@ -114,13 +138,22 @@ def _pages():
         f"`{p}start`. Only the two teams' players can join, the tournament's rules are applied, and the result "
         f"updates the table and bracket by itself.\n\n"
         f"**Everyone**\n"
-        f"`{p}tour` • `{p}tour fixtures` • `{p}tour table` • `{p}tour bracket` • `{p}tour stats` • `{p}tour teams` • `{p}tour me`\n\n"
+        f"`{p}tour` • `{p}tour panel` (buttons) • `{p}tour fixtures` • `{p}tour table` • `{p}tour bracket` • "
+        f"`{p}tour stats` • `{p}tour teams` • `{p}tour me`\n"
+        f"Table, fixtures and bracket come with a **picture** (PNG); `{p}tour table image` sends just the picture, "
+        f"and the table picture is posted after every group match.\n\n"
         f"`{p}tour help` lists every tournament command."
         + (f"\n🌐 Tournament pages & management: {config.website_url}/#/tournaments" if config.website_url else "")))
 
     pages["stats"] = ("📊", "Stats & profile", (
         f"`{p}profile [@user]` / `{p}me` — profile card\n"
-        f"`{p}userstats [@user]` / `{p}us` — in-depth batting & bowling\n"
+        f"`{p}userstats [@user] [overall|friendly|tournament|tours|matches]` / `{p}stats` — buttons switch between "
+        f"overall, friendly-only, tournament-only, each tournament, and past matches. Add `image` (or press "
+        f"**🖼️ Image**) for a picture card\n"
+        f"`{p}rankings [batting|bowling|allrounder]` / `{p}icc` — ICC-style player rankings from tournament matches "
+        f"(`{p}rankings how` explains them)\n"
+        f"`{p}myrank [@user]` — a player's three rankings, best rating and movement\n"
+        f"`{p}compare @a [@b] [overall|friendly|tournament]` — two players side by side\n"
         f"`{p}matchlog [@user]` / `{p}ml` — recent matches\n"
         f"`{p}leaderboard <runs|wickets|coins|wins|matches|average|highest|hattricks|sixes|potm> [server]` / `{p}lb`\n"
         f"`{p}setdesc <text>` — profile description\n"

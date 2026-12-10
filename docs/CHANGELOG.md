@@ -1,0 +1,204 @@
+# Changelog
+
+The bot's version is in `core/version.py`, and `+botstats` shows it. Each command is described in `docs/COMMANDS.md`.
+
+---
+
+## 2.2.0 — 2026-12-11
+
+### Guide on the website
+
+- A new **Guide** section replaces the Rules link in the website menu. It has four tabs:
+  - **How to play** (`/#/guide`): twelve steps from adding the bot to your first result, with tips.
+  - **Features** (`/#/guide/features`): everything the bot does, in short.
+  - **Commands** (`/#/guide/commands`): every command players, hosts, captains and tournament organisers can use, with usage, other names, who can use it, when it's useful, how to use it, examples and tips. Search it, or filter by group. `/#/guide/commands/declare` opens one command. Bot-owner commands are not listed.
+  - **Rules** (`/#/guide/rules`): the full rules. Old `/#/rules` links still work.
+
+### Guides to read or print
+
+- `docs/reads/` has two guides, each as a Word document and a PDF:
+  - the **Player Guide**, for anyone who plays or runs matches and tournaments;
+  - the **Developer Guide**, for people working on the code: architecture, the code tree, every module, the database, the website, configuration and testing.
+
+### Fixes
+
+- `+link` and `+rerank` are owner commands and are now hidden like the other owner commands.
+- The tournament guide said creating a tournament needs Manage Server; it needs **Administrator**.
+
+---
+
+## 2.1.0 — 2026-12-11
+
+### Webhooks (set them up in `.env`)
+
+- **Error webhook** (`ERROR_WEBHOOK_URL`). Every error is posted with everything needed to fix it:
+  - the command and the exact message that caused it, with a jump link;
+  - the user, server and channel (names and IDs);
+  - the match in that channel (ID, phase, score and situation, teams, tournament);
+  - the bot version, uptime, host, Python and discord.py versions;
+  - the end of the traceback in the post, and the **full traceback and context as a `.txt` file**.
+  - The same error again within 5 minutes is counted, not posted again (`[webhooks] error_repeat_seconds`).
+  - The user who hit the error sees "Error #id", so they can quote it.
+  - Errors that used to be only printed are reported too: errors in event handlers, buttons, slash commands, background tasks and anything logged with `logger.exception`.
+- **Server webhook** (`GUILD_WEBHOOK_URL`). The bot joined or left a server: name, ID, owner, members, created date, whitelist state, how many servers the bot is in now, and (on leave) how long it was there.
+- **Status webhook** (`STATUS_WEBHOOK_URL`, optional). The bot started (servers, matches restored, latency) or is shutting down.
+- Each kind can be switched off in `config.toml` → `[webhooks]`. `+webhooks` shows what is set up; `+webhooks test` posts a test message to each.
+
+### Quieter terminal
+
+- The `httpx` line printed for **every** database request (`HTTP Request: POST …/v2/pipeline "HTTP/1.1 200 OK"`) is gone. Chatty libraries now only print warnings and errors. Change the list in `config.toml` → `[logging] quiet_loggers`.
+- `[logging] console_level` sets what the terminal shows (`INFO` by default).
+
+### Status page and owner console (website)
+
+- **`/#/status`** (everyone): overall state ("All systems operational", "Degraded performance", "Bot offline"…), uptime since the last start, version, Discord latency, servers, live matches, running tournaments, each system with its state (Discord connection, database, match engine, website actions, tournament scheduler, error rate, website, login), **90-day uptime bars** with 24 h / 7 d / 30 d / 90 d percentages, and recent restarts.
+- **Owner console** (only the bot owner, logged in with Discord):
+  - **Console**: the bot's log like a terminal, newest at the bottom, live (refreshes every 4 s), level filter, search, "load older", click a line to see its traceback;
+  - **Errors**: every error report with how often it happened, its full traceback and context, and Resolve / Reopen buttons;
+  - **Events**: starts, shutdowns, reconnects and servers joined or left;
+  - **Bot process** details on the status tab: host, OS, PID, memory, versions, commands since start, webhook state.
+- The bot writes its status every 60 seconds (`[logging] status_seconds`) and keeps the newest 3,000 log lines and 500 error reports in the database (`keep_log_lines`, `keep_errors`).
+- Owner commands for the same data in Discord: `+logs`, `+errors`, `+error <id> [resolve]`, `+testerror`.
+
+### Player rankings (ICC style)
+
+- New **batting, bowling and all-rounder rankings**, built only from **tournament matches**.
+  - Match points from runs (scaled by strike rate), fifties and hundreds, wickets, runs saved, five-fors, hat-tricks and maidens.
+  - Finals, semi-finals and knockouts count more; recent matches count most.
+  - Ratings run from 0 to 1000 (about 500 is an average player). All-rounders: batting × bowling ÷ 1000.
+  - You need 2 tournament matches to be ranked, and drop out after a year without one.
+  - Every setting is in `config.toml` → `[rankings]`.
+- Rebuilt automatically after each tournament match and when the bot starts. Each ranking keeps the previous rank (▲ / ▼), the best rating and the best rank ever.
+- `+rankings [batting|bowling|allrounder]` (with a PNG table), `+rankings how`, `+myrank [@user]`, owner `+rerank`.
+- Website: new **Rankings** page (`/#/rankings`), and ranking cards on player pages.
+
+### Pictures
+
+- **Stats card:** `+stats @user image` (any scope) or the new **🖼️ Image** button under `+stats` sends a PNG card: avatar, the three rankings, headline figures, batting and bowling panels.
+- **Points table:**
+  - posted as a picture in the match channel after every group match;
+  - `+tour table image` sends just the picture, full size; `+tour table text` sends no picture;
+  - the website table has a **Download as image** button.
+
+### For developers
+
+- New `core/backend/telemetry.py`, `core/tournament/rankings.py`, `core/ui/stats_image.py`, `core/commands/rankings.py` and `core/commands/diagnostics.py`.
+- New tables: `bot_logs`, `bot_errors`, `bot_events`, `bot_uptime` and `player_rankings`. The bot creates them on start.
+- `bot.report_error(error, where, ctx=None, mi=None, **extra)` replaces the old error-webhook class. Pass `ctx` or `mi` when you have them.
+- New `MAINTAINING.md` (rules for anyone changing the code, people and AI) and `CLAUDE.md`, which points to it.
+- Website: no new serverless functions (still 11). The status data is served by `/api/health?view=status`, and the console by `/api/manage?console=…`.
+
+---
+
+## 2.0.0 — 2026-12-11
+
+### Matches
+
+- **The scoreboard follows the chat.** When the score changes, the live scoreboard is sent again at the bottom of the channel and the old message is deleted, at most every 20 seconds. Between re-sends it is edited in place.
+  - Config: `[game] scoreboard_resend_seconds`.
+  - Each innings starts with a fresh scoreboard.
+- **Match page button.** The scoreboard, the stumps message and `+pl` (during a match) have a link button to the match on the website.
+- **`+np @player` (next player).** Captains choose who goes next at any time:
+  - the batting captain chooses the next batter;
+  - the bowling captain chooses the next over's bowler.
+- **Next batter after a wicket.** If a batter is out and nobody was chosen, the batting captain gets the menu for 20 seconds (`next_player_timeout`). After that, the next player in the team list goes in. Before, an on-deck batter was picked in advance from a menu (or picked automatically), and they went in.
+- **Resuming needs both captains.**
+  - `+resume`, or the **Start next day** button, can be used by the host, either captain or the bot owner.
+  - It posts a request that **both captains** must **Confirm** within 2 minutes (`resume_confirm_seconds`).
+  - The person who asked counts as confirmed, and CPU captains confirm by themselves.
+  - **Decline** keeps the match paused. On timeout the request expires and `+resume` must be run again.
+  - `+resume force` (bot owner) skips the confirmation.
+- **Pausing:** host, captains, tournament organisers (tournament matches) and the bot owner can pause. New alias: `+hold`.
+- **New AFK rule.**
+  - Misses are counted **in total per innings**, not in a row, and answering a ball no longer resets them. The count resets each innings.
+  - **Batter:** the first time they reach the limit (3) they **retire (AFK)** and the next player comes in. The captain can send them back with `+np`. The second time they are **out (AFK)**, and the wicket counts for the bowling side.
+  - **Bowler:** the first time, someone else finishes the over and they may bowl later. The second time, they can't bowl again that innings.
+- **Ball DMs show the match.** Prompts and ball results show:
+  - the score and situation (lead, deficit, target, overs left);
+  - both players' figures and this over;
+  - an AFK warning when you have missed balls.
+- **Lobby card.** For tournament fixtures it shows the tournament name, match number and stage. A **⚙️ Match settings** field lists overs, days, innings cap, follow-on, declaration minimum, timers, AFK limit, rep rules and subs. New buttons: **Lock/Unlock**, **Toss** and **Start** (host only), next to Join and Leave.
+- **`+sub`:**
+  - only that team's **captain** or the **bot owner** (no longer the host as such);
+  - a **Yes/No** confirmation, after which the request is checked again;
+  - players from the **opposing team** (in the match, on its bench or in its tournament squad) are always refused.
+- **`+pl` during a match** shows the score and situation, both squads, every setting, the tournament (if any) and a match-page button.
+
+### New match commands
+
+`+mstats` (`ms`), `+timeline` (`tl`, last 12 actions), `+prevovers` (`po`), `+h2h`, `+comm`, `+squads` (`xi`) and `+required` (`req`). See `docs/COMMANDS.md` §3.
+
+### Stats
+
+- **`+userstats` / `+stats`** has buttons for **Overall**, **Friendly**, **Tournament**, **Per tournament** and **Past matches**, and you can give a scope word directly (`+stats @user friendly`).
+- **`+compare @a [@b] [overall|friendly|tournament]`** puts two players side by side and marks the better figure in each row.
+
+### Tournaments
+
+- **Creating a tournament needs Administrator** (or server owner, or bot owner), both in Discord and on the website. Manage Server still makes you an organiser of a running tournament.
+- **`+tour takeover`** (bot owner) makes the owner the host. The previous host stays on as an organiser, and the change is logged.
+- **`+tour panel`** posts a message with buttons:
+  - for everyone: Overview, Table, Fixtures, Bracket, Leaders, Register, My matches, Teams, Rules, Results;
+  - for organisers: Open/Close sign-ups, Start, Advance, Settings.
+- **Pictures:** `+tour table`, `+tour fixtures` and `+tour bracket` attach a PNG.
+  - The table shows qualifying places, NRR and the last-5 form.
+  - The fixture list shows result, live or time.
+  - The bracket is a line diagram: winners' paths in gold, live matches in red, and a champion box.
+- Fixed the hint after marking a tournament lobby: it now says `+tour settings`, not `+t settings`.
+
+### Bot owner
+
+- `+resetstats @user [@user …]` wipes the career profile and every per-match line (friendly and tournament), and rebuilds the tournament tables involved. Coins and items are kept. It asks for confirmation first.
+- `+forceend draw|abandon|A|B [#channel|match id]`
+- `+maintenance on [reason]|off`: no new lobbies or starts except by the owner. Running matches carry on, and the setting survives restarts.
+- `+blacklist @user [reason]`, `+blacklist list`, `+unblacklist @user`. Stored in the new `user_blacklist` table.
+- `+botstats`
+- `+owner` lists all of these.
+
+### Website
+
+- **Home:**
+  - tournaments being played, with a progress bar and MVP;
+  - the next tournament fixtures;
+  - a "tournaments on" total;
+  - a link to the rules.
+- **Rules page** (`#/rules`): game rules, AFK, results, reps/subs and tournament rules.
+- **Points table:** points bar, NR, runs for and against with overs, coloured NRR, team tags, a **Q** badge for qualifying places, the points system shown above the table, and less important columns hidden on phones.
+- **Bracket:** an SVG line diagram. Winners' paths are drawn in gold, played matches link to the scorecard, and there is a champion box.
+- **Player page:** a friendly/tournament table, one line per tournament, and a Friendly or 🏆 tournament tag on each recent match.
+- **Leaderboard:** new categories for strike rate (30 balls to qualify), economy (5 overs, lowest first), 50s, fours and 5-wicket hauls.
+- **API changes (still 11 serverless functions):**
+  - `/api/overview` adds `tournaments`, `upcoming` and `totals.tournaments`;
+  - `/api/player` adds `split` and `tournaments`;
+  - `/api/leaderboard` has the new sorts;
+  - the session stores an `admin` flag per server, used by the *Create* button. Users need to log in again once to get the flag.
+
+### Fixes and internals
+
+- **Race fixed:** a DM pick could arrive before the bot was listening for it. The listener is now registered before the prompt DMs are sent.
+- **Save writer fixed:** `flush()` could wait forever while balls kept being bowled. It now waits only for the state at the time it was called.
+- **Every ball is logged** (`ball_log`, saved with the match). Timelines, previous overs and head-to-head use it.
+- **New modules:**
+  - `core/backend/permissions.py` (who can pause, resume or choose the next player);
+  - `core/backend/views/resume_view.py`;
+  - `core/backend/moderation.py`;
+  - `core/commands/live.py`, `core/commands/admin.py`;
+  - `core/ui/match_info.py`, `core/ui/player_stats.py`;
+  - `core/tournament/images.py`;
+  - `core/version.py`.
+- **New `[game]` config keys:** `scoreboard_resend_seconds`, `next_player_timeout`, `resume_confirm_seconds`, `sub_confirm_seconds`.
+- **Tests:** 105 (new `tests/test_admin.py` and `tests/test_live.py`; AFK, resume and sub tests rewritten). `tests/test_website.py` now finds the website folder.
+
+---
+
+## 1.2 — representatives, substitutes, CPU players, match sheet
+
+Rep (R) run cap and bowling rule, substitutes from the bench or tournament squad (also mid-match), a squad check when play resumes, CPU players for friendlies, and the `match_<id>.json` match sheet. Details: `docs/IMPLEMENTATION.md`, "Update — representatives…".
+
+## 1.1 — tournaments, whitelist, owner economy, website login
+
+Tournament mode (league, pools, knockout, tables, brackets, stats, roles), the server whitelist, owner economy controls, and the website's tournament section with Discord login and management. Details: `docs/IMPLEMENTATION.md`, "Update — tournament mode…".
+
+## 1.0 — Test-match hand cricket
+
+Four innings over several days, declarations, follow-on, saving after every ball, scorecard images, career stats, the coin economy and the website with live scores. Details: `docs/IMPLEMENTATION.md` §1–7.

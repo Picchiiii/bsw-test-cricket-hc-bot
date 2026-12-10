@@ -1,4 +1,4 @@
-# Owner guide — whitelist and economy
+# Owner guide — whitelist, economy and moderation
 
 Everything here is for the **bot owner** only. Owners are the owner of the Discord application plus
 any IDs in `owner_ids` (`config.toml`) or `OWNER_IDS` (`.env`). `+owner` shows this list in Discord.
@@ -71,8 +71,91 @@ once, automatically, when the tournament finishes.
 
 ## 3. Other owner commands
 
-`+matches` (every active match) • `+dump` (state of the match in this channel) • `+sync` (slash
-commands) • `+importprofile @user` (merge a HandCricket profile JSON).
+`+owner` lists everything below.
+
+| Command | What it does |
+|---|---|
+| `+resetstats @user [@user …] [confirm]` | Wipes **all** match statistics of each user: the career profile (runs, wickets, results, highs, POTM, match log) and every per-match line, so friendly, tournament and per-tournament figures go too. Tournament tables/leaderboards they appeared in are rebuilt. **Coins, shop items, titles and the description are kept.** Asks Yes/Cancel first unless `confirm` is added. Can't be undone. |
+| `+forceend draw\|abandon\|A\|B [#channel or match id]` | Ends a match now. `A`/`B` = that team wins ("decision"), `draw` = drawn; both record stats, coins and (for tournament fixtures) the result. `abandon` records nothing. Without a channel it acts on the match in this channel. |
+| `+maintenance on [reason]` • `+maintenance off` • `+maintenance` | Maintenance mode: nobody but you can create a lobby or start a match; running matches carry on. Survives restarts. |
+| `+blacklist @user [reason]` • `+blacklist list` • `+unblacklist @user` | A blacklisted user can't use any command (they're told once a minute at most). Bot owners can't be blacklisted. Survives restarts. |
+| `+botstats` | Version, servers, uptime, gateway and database latency, matches in play / paused, lobbies, players in games, matches this week and all time, running tournaments, and the maintenance / blacklist / whitelist switches. |
+| `+resume force` | Resume a paused match or start the next day without waiting for both captains. |
+| `+tour takeover` | Become the host of this server's tournament (the old host stays an organiser). |
+| `+matches` • `+dump` • `+sync` • `+importprofile @user` | Every active match • state of the match in this channel • slash commands • merge a HandCricket profile JSON. |
+
+The bot owner also counts as a captain for `+np` and `+sub`, and can `+pause` / `+resume` any match.
+
+## 3a. Webhooks, logs and the status page
+
+### Setting up the webhooks
+
+1. In your own (private) server, make a channel for each kind of post, for example `#bot-errors` and `#bot-servers`. You can also use one channel for all of them.
+2. In each channel, open **Edit Channel → Integrations → Webhooks → New Webhook**, then press **Copy Webhook URL**.
+3. Paste each URL into `.env`:
+
+   ```
+   ERROR_WEBHOOK_URL="https://discord.com/api/webhooks/…"    # errors, with full context
+   GUILD_WEBHOOK_URL="https://discord.com/api/webhooks/…"    # the bot joined / left a server
+   STATUS_WEBHOOK_URL="https://discord.com/api/webhooks/…"   # the bot started / shut down (optional)
+   ```
+
+4. Restart the bot, then run `+webhooks test` in Discord. Each channel should get a test post.
+
+A webhook URL works like a password for that channel: keep it in `.env` and never in `config.toml` or git. If one leaks, delete the webhook in Discord and make a new one.
+
+### What each post contains
+
+| Webhook | Post |
+|---|---|
+| Errors | Error type and message. Where it happened. The command and the exact message that caused it, with a jump link. The user, server and channel (names and IDs). The match in that channel (ID, phase, score and situation, teams, tournament). Bot version, uptime, host, Python and discord.py. The end of the traceback. A `.txt` file with the **full traceback and every bit of context**. The footer gives the error number, which is the same number the user saw. |
+| Servers | **➕ Joined** or **➖ Left**: server name, ID, owner, members, created date, whitelist state, how many servers the bot is in now and, on leave, how long it was there |
+| Status | **🟢 Bot online** (servers, matches restored, latency, versions) and **🔴 shutting down** (uptime, matches saved) |
+
+The same error again within `error_repeat_seconds` (5 minutes) is counted instead of posted again, so a broken button can't flood the channel. Errors are always saved to the database, even with no webhook set up.
+
+`config.toml` → `[webhooks]`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `errors`, `guilds`, `status` | `true` | Turn each kind of post on or off |
+| `error_repeat_seconds` | `300` | A repeat within this time is counted, not posted |
+| `ping_owner_on_error` | `false` | Mention the bot owner(s) in error posts |
+
+### The terminal
+
+The bot no longer prints a line for every database request (`httpx: HTTP Request: POST …`). Those libraries now only print warnings and errors, so the terminal shows the bot's own messages and real problems.
+
+`config.toml` → `[logging]`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `console_level` | `"INFO"` | Lowest level printed: `DEBUG`, `INFO`, `WARNING`, `ERROR` |
+| `quiet_loggers` | `["httpx", "httpcore", "urllib3", "PIL", "aiohttp.access"]` | Libraries that only show warnings/errors. Remove `"httpx"` to see the database requests again |
+| `store_level` | `"INFO"` | Lowest level saved for the website console |
+| `keep_log_lines` / `keep_errors` | `3000` / `500` | How many log lines / error reports the database keeps |
+| `log_commands` | `true` | Save one line per command used (console only, never printed in the terminal) |
+| `status_seconds` | `60` | How often the bot updates the status page |
+
+### Status page and owner console (website)
+
+* **`/#/status`** is public: overall state, uptime, version, latency, servers, matches, each system, 90-day uptime bars and recent restarts. It shows no server names, hosts or error text.
+* Log in on the website with your Discord account (your ID must be in the website's `OWNER_IDS`) to get the extra tabs:
+  * **Console:** the log, live.
+  * **Errors:** full reports, with Resolve / Reopen.
+  * **Events:** starts, shutdowns, reconnects, and servers joined or left.
+  * **Bot process:** host, PID, memory, versions, webhooks.
+* "Bot offline" means no heartbeat for 3 minutes. The uptime bars count heartbeats per hour.
+
+### Discord commands for the same data
+
+| Command | What it does |
+|---|---|
+| `+webhooks` • `+webhooks test [errors\|guilds\|status]` | What is set up • send a test post |
+| `+logs [count] [info\|warning\|error] [words]` | Recent log lines from memory (a file when long) |
+| `+errors [all]` • `+error <id> [resolve]` | Open error reports • one report in full (file) or mark it resolved |
+| `+testerror` | Raise a harmless error, to check the whole path: reply, webhook, website |
+| `+rerank` | Rebuild the player rankings now (normally automatic) |
 
 ## 4. Reps, substitutes, CPU players and the match sheet (`config.toml` → `[game]`)
 
@@ -85,6 +168,11 @@ their own match with `+settings`, and tournaments have their own copies (`docs/T
 | `rep_can_bowl` | `false` | Whether reps may bowl |
 | `rep_retire_counts_wicket` | `true` | A rep reaching the cap is *retired out* (wicket); `false` = *retired not out* |
 | `max_reps_per_team` | `0` | Most reps per team (0 = no limit) |
+| `scoreboard_resend_seconds` | `20` | When the score changes the live scoreboard is re-sent at the bottom of the channel (old one deleted), at most this often. Between re-sends it is edited in place |
+| `next_player_timeout` | `20` | Seconds the batting captain has to pick the next batter after a wicket (if nobody was chosen with `+np`); then the next player in the list goes in |
+| `resume_confirm_seconds` | `120` | Time both captains have to confirm a `+resume` / next day before the request expires |
+| `sub_confirm_seconds` | `60` | Time to answer the Yes/No check on `+sub` |
+| `afk_max_strikes` | `3` | Missed balls (in total per innings) before an AFK batter retires / an AFK bowler is replaced; the second time it's out (AFK) / banned from bowling for the innings |
 | `squad_check_seconds` | `60` | When play resumes (next day / after a pause) the bot shows both squads for this long so captains can `+sub` absent players; **Start play** or `+resume` starts sooner. 0 = off |
 | `subs_during_match` | `true` | Allow `+sub` after the start (always allowed in the lobby) |
 | `max_subs_per_team` | `0` | Most substitutions per team per match (0 = no limit) |

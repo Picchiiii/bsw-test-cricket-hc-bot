@@ -131,7 +131,7 @@ async def test_rep_settings_limits_and_start_checks():
     await w.cmd("settings", p[0], ch, "rep_can_bowl", 1)
     assert mi.match_settings["rep_can_bowl"] is True
     await w.cmd("players", p[0], ch)
-    assert "reps **can** bowl" in last(ch)
+    assert "• can bowl" in last(ch)
 
 
 # ───────────────────────────────────────────────────────────────── substitutes
@@ -148,9 +148,19 @@ async def test_lobby_substitute_can_be_anyone_outside_the_match():
     mi = w.bot.active_matches[ch.id]
     # nobody already in the match can come on as a substitute
     await w.cmd("sub", p[0], ch, p[2].member, p[1].member)
-    assert "already playing" in last(ch)
+    assert "belongs to the opposing team" in last(ch), "an opponent can never be subbed in"
     await w.cmd("sub", p[1], ch, p[2].member, extra[1].member)
-    assert "Only the host" in last(ch), "B's captain can't sub A's players"
+    assert "Only **Team A**'s captain" in last(ch), "B's captain can't sub A's players"
+    # the captain is asked to confirm: No cancels it
+    w.auto_confirm_subs = False
+    import asyncio as _a
+    task = _a.ensure_future(w.cmd("sub", p[0], ch, p[2].member, extra[1].member))
+    await wait_until(lambda: "Confirm substitution" in last(ch))
+    await w.click(ch.messages[-1], p[1], "No")      # someone else can't answer
+    await w.click(ch.messages[-1], p[0], "No")
+    await task
+    assert "cancelled" in ch.all_text() and p[2].member in mi.teamA
+    w.auto_confirm_subs = True
     # a friendly: anyone who isn't in the match — no bench needed
     await w.cmd("sub", p[0], ch, p[2].member, extra[1].member)
     assert "comes in for" in last(ch)
@@ -196,6 +206,7 @@ async def test_squads_are_shown_when_play_resumes_and_a_missing_player_can_be_su
     await wait_until(lambda: mi.stumps_called, timeout=20)
     away.add("Absent")                      # day 2: Absent doesn't turn up
     await w.cmd("resume", a[0], ch)
+    await w.confirm_resume(ch)
     await wait_until(lambda: mi.squad_check_view is not None, timeout=5)
     prompt = next(m for m in reversed(ch.messages) if isinstance(m.view, SquadCheckView))
     text = prompt.text()
@@ -216,6 +227,7 @@ async def test_squads_are_shown_when_play_resumes_and_a_missing_player_can_be_su
     # next stumps: `+resume` twice — the second one starts play straight away
     await wait_until(lambda: mi.stumps_called, timeout=20)
     await w.cmd("resume", b[0], ch)
+    await w.confirm_resume(ch)
     await wait_until(lambda: mi.squad_check_view is not None, timeout=5)
     await w.cmd("resume", b[0], ch)
     assert "Play starts now" in last(ch)

@@ -14,6 +14,8 @@ from core.economy import profiles
 from core.economy.shop import ITEMS, find_item
 from core.ui import theme
 from core.ui.paginator import send_pages
+from core.ui import player_stats
+from core.backend.resolve import find_user
 
 ECO = config.economy
 DAY = 24 * 3600
@@ -93,40 +95,62 @@ def economy(bot: commands.Bot):
         e.set_footer(text=theme.footer_text(f"{config.prefix}userstats for in-depth stats"))
         await ctx.send(embed=e)
 
-    @bot.command(name="userstats", aliases=["us", "stats"], help="In-depth batting & bowling stats.")
-    async def userstats(ctx: commands.Context, user: discord.User = None):
-        user = user or ctx.author
+    @bot.command(name="userstats", aliases=["us", "stats"],
+                 help="Stats: overall, friendly, tournament, per tournament and past matches. userstats [@user] [scope] [image]")
+    async def userstats(ctx: commands.Context, *args):
+        user, scope, as_image = ctx.author, "overall", False
+        for a in args:
+            word = str(a).lower()
+            word = player_stats.SCOPE_ALIASES.get(word, word)
+            if word in ("image", "img", "card", "pic", "picture", "png"):
+                as_image = True
+            elif word in player_stats.SCOPES:
+                scope = word
+            else:
+                found = await find_user(bot, a)
+                if found is None:
+                    await ctx.send(f"I couldn't find that user. Usage: `{config.prefix}userstats [@user] "
+                                   f"[overall|friendly|tournament|tours|matches]`")
+                    return
+                user = found
         row = await db_profile(user)
-        inns = row["innings_batted"] or 0
-        e = discord.Embed(title=f"📊 {user.name} — detailed stats", color=_color(row))
-        e.set_thumbnail(url=user.display_avatar.url)
-        sr = theme.strike_rate(row["runs"], row["balls"])
-        e.add_field(name=f"{theme.BAT} Batting", value=(
-            f"Innings: **{inns}** • Not outs: **{row['not_outs']}**\n"
-            f"Runs: **{row['runs']:,}** • HS: **{row['highest_score']}**\n"
-            f"Average: **{row['batting_average']:.2f}** • SR: **{sr:.2f}**\n"
-            f"50s / 100s: **{row['fifties']} / {row['hundreds']}**\n"
-            f"4s / 6s: **{row['fours']} / {row['sixes']}** • Ducks: **{row['ducks']}**"), inline=False)
-        bb = row["balls_bowled"] or 0
-        wk = row["wickets"] or 0
-        bowl_avg = (row["runs_conceded"] / wk) if wk else 0
-        bowl_sr = (bb / wk) if wk else 0
-        best = f"{row['best_bowling_wickets']}/{row['best_bowling_runs']}" if bb else "-"
-        e.add_field(name=f"{theme.BALL} Bowling", value=(
-            f"Overs: **{theme.overs_str(bb)}** • Maidens: **{row['maidens']}**\n"
-            f"Wickets: **{wk}** • Best: **{best}** • 5W: **{row['five_wickets']}**\n"
-            f"Average: **{bowl_avg:.2f}** • Economy: **{theme.economy_rate(row['runs_conceded'], bb):.2f}** • SR: **{bowl_sr:.1f}**\n"
-            f"Hat-tricks: **{row['hattricks']}** • No-balls: **{row['no_balls']}**"), inline=False)
-        played = row["matches_played"] or 0
-        e.add_field(name="🏆 Results", value=(
-            f"Played **{played}** • Won **{row['matches_won']}** • Lost **{row['matches_lost']}** • "
-            f"Drawn **{row['matches_drawn']}** • Tied **{row['matches_tied']}**\n"
-            f"Win rate: **{(row['matches_won'] / played * 100) if played else 0:.1f}%** • POTM: **{row['potm']}**"),
-            inline=False)
-        url = theme.player_url(user.id)
-        if url:
-            e.url = url
-        await ctx.send(embed=e)
+        if as_image:
+            file = await player_stats.card_file(bot.db, user, row, scope)
+            if file is not None:
+                await ctx.send(file=file)
+                return
+            await ctx.send("I couldn't draw the picture this time, so here are the stats as text.")
+        pages = await player_stats.stats_pages(bot.db, user, row)
+
+        async def image_fn(current_scope):
+            return await player_stats.card_file(bot.db, user, await db_profile(user), current_scope)
+
+        view = player_stats.StatsView(pages, ctx.author.id, scope, image_fn=image_fn)
+        view.message = await ctx.send(embed=view.current(), view=view)
+
+    @bot.command(name="compare", aliases=["cmp"], help="Two players side by side. compare @a [@b] [overall|friendly|tournament]")
+    async def compare(ctx: commands.Context, *args):
+        users, scope = [], "overall"
+        for a in args:
+            word = player_stats.SCOPE_ALIASES.get(str(a).lower(), str(a).lower())
+            if word in ("overall", "friendly", "tournament"):
+                scope = word
+                continue
+            found = await find_user(bot, a)
+            if found is None:
+                await ctx.send(f"I couldn't find `{a}`. Usage: `{config.prefix}compare @a [@b] [overall|friendly|tournament]`")
+                return
+            users.append(found)
+        if len(users) == 1:
+            users.insert(0, ctx.author)
+        if len(users) != 2 or users[0].id == users[1].id:
+            await ctx.send(f"Usage: `{config.prefix}compare @a @b [overall|friendly|tournament]` "
+                           f"(with one mention you're compared with them).")
+            return
+        lines = []
+        for u in users:
+            lines.append(await player_stats.scoped_line(bot.db, u, await db_profile(u), scope))
+        await ctx.send(embed=player_stats.compare_embed(users[0], lines[0], users[1], lines[1], scope))
 
     @bot.command(name="matchlog", aliases=["ml", "history"], help="Your recent matches.")
     async def matchlog(ctx: commands.Context, user: discord.User = None):
@@ -229,8 +253,7 @@ def economy(bot: commands.Bot):
             return
         await profiles.add_coins(bot.db, ctx.author.id, amount, "daily")
         e = discord.Embed(title="🎁 Daily reward", color=theme.GREEN,
-                          description=f"You received {theme.money(amount)}!\n🔥 Streak: **{streak}** day{'s' if streak != 1 else ''}"
-                                      + (f" (+{bonus} bonus)" if bonus else ""))
+                          description=f"You received {theme.money(amount)}!\n🔥 Streak: **{streak}** day{'s' if streak != 1 else ''}" + (f" (+{bonus} bonus)" if bonus else ""))
         await ctx.send(embed=e)
 
     @bot.command(name="weekly", help="Claim your weekly coins.")

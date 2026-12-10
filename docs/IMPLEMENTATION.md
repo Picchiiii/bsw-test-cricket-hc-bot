@@ -407,3 +407,161 @@ are called); `instance.py` (`squad_check_pending`, `squad_check_view`, `squad_ch
 new rule; new test for the resume squad check (squads shown, no balls bowled, absent player subbed,
 Start play permissions, `resume` twice); the tournament test now covers `tour subs on/off`
 (organisers only, outsider accepted, opponent still refused, outsider kept on roster refresh).
+
+
+---
+
+# Update 2.0.0 — live match control, AFK rule, stats split, owner tools, tournament pictures
+
+The user-facing list is in `docs/CHANGELOG.md`, and every command is in `docs/COMMANDS.md`. This section explains how the changes work.
+
+## Match engine (`core/backend/game.py`, `instance.py`)
+
+| Change | How it works |
+|---|---|
+| Ball log | `MatchInstance.log_ball()` is called before each ball changes the state. It records innings, over, ball, batter, bowler, both picks and a code (`0`–`6`, `W`, `NB`, `A` for AFK). `ball_log` is saved with the match, so timelines survive restarts. `balls_for(player, role)` feeds `+timeline`, `+prevovers`, `+h2h` and `+mstats` |
+| Scoreboard re-send | `scoreboard_signature()` captures score, wickets, overs, innings and batter/bowler. `refresh_scorecard(resend=True)` deletes the old message and sends a new one only when the signature changed and `scoreboard_resend_seconds` have passed. Otherwise it edits in place. The message carries `MatchLinksView("Match page")` |
+| Next player | `promote_next_batsman()` order: a `+np` choice (`mi.nxt_batsman`), else the captain's menu for `next_player_timeout`, else the first eligible batter in team order. `get_eligible_batsmen()` lists fresh batters first, then AFK-retired ones. `send_next_bowler()` falls back to `bowler_rotation()`. Only the next over's bowler is queued "on deck" now |
+| AFK | `afk_strikes` counts misses in total and is reset only by `begin_innings_state()`. `afk_hits` records how often a player hit the limit this innings. On the first batter hit, `retire_afk_batter()` marks the card row `retired="afk"` (shown as "retired not out (AFK)") and the batter can come back. On the second hit they are out AFK and the wicket goes to the side. For bowlers, `replace_afk_bowler(ban=False)` on the first hit and `ban=True` on the second |
+| DM situation | `situation_text()` is shared by the prompt embed and the ball-result DM. The prompt adds both players' figures, this over and an AFK warning |
+| Pick race | `_PickWaiter` registers the `wait_for` before the prompt DMs go out, so an instant answer is never missed |
+
+## Permissions (`core/backend/permissions.py`)
+
+`can_pause` (host, captain, owner, tournament organiser), `can_resume` (host, captain, owner) and `can_set_next(bot, mi, user, side)` (that side's captain, owner). Commands and buttons use these instead of their own checks.
+
+## Resume confirmation (`core/backend/views/resume_view.py`)
+
+`request_resume()` posts a `ResumeConfirmView`. It confirms the requester and CPU captains straight away. It resumes once both sides have confirmed, closes on **Decline**, and expires after `resume_confirm_seconds`. `mi.resume_view` (runtime only) stops two requests from running at once. `+resume force` (owner) resumes at once. The squad check from 1.2 still runs after resuming.
+
+## Lobby (`core/backend/lobby.py`, `views/match_view.py`, `commands/match.py`)
+
+`settings_lines(mi)` and `tournament_stage_text(info)` build the new card fields. `run_toss()` and `run_start()` were moved out of the command bodies so the **Toss** and **Start** buttons share the same code (including the maintenance check).
+
+## Substitutions (`core/commands/squad.py`)
+
+Permission is the team captain, the bot owner or the tournament team's captains. Anyone from the opposing side (in the match, on its bench or in its squad) is refused. `SubConfirmView` asks Yes/No, and the whole request is checked again after **Yes** in case something changed meanwhile.
+
+## Stats (`core/ui/player_stats.py`, `commands/economy.py`)
+
+- **Friendly and tournament figures** come from `player_match_stats` joined to `matches.tournament_id`, added up with the same `logic.aggregate_players()` the tournament tables use.
+- **Overall** is the career profile. It can include imported matches that have no per-match line, and a footnote says so.
+- `StatsView` switches scope and page with buttons.
+- `compare_embed()` marks the better figure in each row (lower is better for ducks, bowling average and economy).
+
+## Owner tools (`core/backend/moderation.py`, `core/commands/admin.py`)
+
+`Moderation` holds the blacklist (new table `user_blacklist`) and maintenance mode (`bot_settings` key `bot.maintenance`).
+
+- **Global check.** It is installed as a global command check: blacklisted users raise `UserBlacklisted`, which the error handler answers at most once a minute.
+- **Maintenance.** `create`, `start` and the lobby buttons refuse non-owners while maintenance is on.
+- **`reset_user_stats()`** does three things:
+  - zeroes the profile's stat columns (`STAT_INT_FIELDS`, `batting_average`, `match_log`);
+  - deletes the user's `player_match_stats` rows;
+  - refreshes the cache of every tournament they played in.
+- **`+forceend`** stops the match task, takes a snapshot of the current innings, sets `mi.result` and runs the normal `finalise_result()`. Stats, coins, the match sheet and tournament results are recorded as usual.
+
+## Tournaments (`core/tournament/images.py`, `manager.py`, `commands/tournament.py`)
+
+- `TournamentManager.can_create` uses the new `is_admin()` (Administrator or server owner) and the bot owner.
+- `c_takeover` keeps the old host on the staff list and then runs `host.transfer`, so the action goes through the audit log.
+- `TournamentPanel` runs the same handlers as the text commands through a `PanelContext`. Organiser buttons check `is_organizer` before running.
+- `images.py` draws with Pillow in a worker thread (`asyncio.to_thread`), using the scorecard's colours and fonts. If drawing fails, the text embed is still sent.
+
+## Website
+
+- No new serverless function was added (the plan limit is 12). `overview.js`, `player.js` and `leaderboard.js` were extended.
+- The leaderboard sorts are still a whitelist mapped to fixed SQL expressions.
+- `_lib/auth.js` stores `admin` for each server in the session.
+- The bracket is positioned HTML (so its links work) over one SVG for the lines.
+- The user's own uncommitted changes (About/Privacy/Terms pages, Support button) were kept. The new Rules template was added next to them.
+
+## Tests
+
+105 tests (`pytest`; the website tests need `node`).
+
+- New `tests/test_admin.py`:
+  - owner-only checks, maintenance, blacklist, botstats;
+  - forceend (win and abandon), resetstats;
+  - stats scopes and compare;
+  - Administrator-only create and takeover;
+  - tournament PNGs and the panel.
+- New `tests/test_live.py`:
+  - `+np` choosing the batter after a wicket, and its refusals;
+  - the next batter sent automatically when nobody chooses;
+  - every info command replying;
+  - "no match" replies;
+  - lobby Lock/Toss buttons.
+- Rewritten for the new rules: AFK tests in `test_rules.py`, resume/pause tests in `test_lifecycle.py`, and sub tests in `test_reps_subs_cpu.py`.
+- `harness.py` presses Confirm/Yes on the new prompts, and `confirm_resume()` helps tests that press them by hand.
+
+
+---
+
+# Update 2.1.0 — webhooks, quiet logs, status page, owner console, rankings, pictures
+
+The user-facing list is in `docs/CHANGELOG.md`. This section explains how it works.
+
+## Telemetry (`core/backend/telemetry.py`)
+
+| Part | How it works |
+|---|---|
+| `setup_logging()` | Called by `main.py` before anything else. Adds one console handler (level `[logging] console_level`, hides records logged with `extra={"console": False}`) and the module-level `BUFFER` handler. Sets every logger in `quiet_loggers` (httpx, httpcore…) to WARNING. Safe to call twice (handlers are tagged `_bsw`) |
+| `BUFFER` (`LogBuffer`) | Keeps the newest log records in memory (for `+logs`) and queues them for the `bot_logs` table. An ERROR record is handed to `Telemetry.from_log()` |
+| `Telemetry.report()` | The one error path. It builds the context (command, message, user, server, channel, jump URL, the match snapshot from `ctx.channel` or `mi`, bot facts and any `**extra`), saves a `bot_errors` row and posts the webhook embed plus a `.txt` file. A repeat of the same `error_signature()` (exception type + last project frame) within `error_repeat_seconds` only bumps `count`. It never raises |
+| Logged-only errors | `from_log()` schedules `_report_later()`, which waits 1.5 s and reports unless the same exception object was reported meanwhile (`_reported` holds `id(exc)`). So code that does `logger.exception(...)` and then `bot.report_error(...)` gives one report, with the richer context |
+| Hooks | `install()` sets `bot.on_error` (event handlers), `bot.tree.on_error` (slash commands) and listeners for `on_guild_join`, `on_guild_remove` and `on_command` (activity lines, console-hidden). `attach_loop()` (from `setup_hook`) sets the asyncio exception handler for unhandled task errors |
+| Status | `write_status()` (every `status_seconds`) writes `bot_settings['bot.status']` (JSON: version, uptime start, latency, DB latency, counts, process facts and a `systems` list with ok/degraded/down/off/maintenance), the old `bot.heartbeat` key, and one heartbeat into `bot_uptime(hour)`. `expected` = heartbeats a full hour has, so the website can compute uptime % |
+| Logs | `flush_logs()` (every 10 s) inserts queued lines in multi-row INSERTs; every 5 minutes `prune()` trims `bot_logs`, `bot_errors`, `bot_events` and `bot_uptime` (90 days) |
+| Webhooks | `post(kind, …)` uses `discord.Webhook.from_url` with one aiohttp session. URLs come from `.env`, switches from `[webhooks]`. `sent` keeps the last 50 payloads (tests, `+webhooks`) |
+
+`bot.report_error` is the same function as `bot.telemetry.report`. The old `WebhookErrorHandler` in `commands/error.py` was removed. The command error handler now passes `ctx` and shows the error number to the user.
+
+## Rankings (`core/tournament/rankings.py`)
+
+- `compute(rows)` is pure: player_match_stats lines of tournament matches with `stage` (from `tournament_fixtures`) and `ts`. It returns ranked lists per kind. The formula is in the module docstring and in `docs/PLAYER_GUIDE.md`.
+- `refresh(db)` compares a signature (row count, newest line, run and wicket totals, the `[rankings]` settings) with `bot_settings['rankings.signature']` and rebuilds `player_rankings` only when it changed. It keeps `prev_rank` (movement), `best_rating` and `best_rank` from the previous table. It is called after each tournament match (`game.py`, after `on_match_finished`), on start-up, and by `+rerank`.
+- The website reads `player_rankings` directly. It never recomputes ratings, so there is one formula in one place.
+
+## Pictures (`core/ui/stats_image.py`)
+
+`render_stats_card(data)` and `render_rankings(kind, rows, total)` reuse the colours and fonts of the scorecard and tournament pictures. `player_stats.card_file()` gathers the data (scope line, avatar bytes, rankings) and renders in a worker thread. `StatsView` has an **Image** button that calls the `image_fn` given by `+stats`. `TournamentManager.table_picture()` draws the points table for the after-match post. `+tour table image|text` picks the picture only or the text only.
+
+## Website
+
+- Still 11 serverless functions.
+- `api/_lib/status.js` reads `bot.status`, the heartbeat, `bot_uptime` and `bot_events`:
+  - `publicStatus()` removes everything private;
+  - `ownerStatus()` adds the raw JSON;
+  - `soft()` turns "no such table" (an older bot) into empty results.
+- `api/health.js?view=status` serves the public page. `api/manage.js?console=status|logs|errors|error|events` serves the owner console (owner only). `POST {kind: "owner.errors"}` resolves or reopens error reports directly (bookkeeping only, so there is no bot round trip).
+- `api/leaderboard.js?rankings=<kind>` serves the rankings page, and `api/player.js` adds `rankings`.
+- `assets/status.js` (new) holds the status page, console, errors and events. `app.js` has the rankings page and the ranking cards. `tournaments.js` draws the points table onto a canvas for **Download as image**.
+
+## Tests
+
+116 tests.
+
+- `tests/test_telemetry.py`:
+  - a command error with full context, repeat counting and the owner commands;
+  - the match snapshot;
+  - logged errors reported once;
+  - guild join and leave webhooks;
+  - `+webhooks`;
+  - the status heartbeat, uptime and log flush;
+  - quiet loggers.
+- `tests/test_rankings.py`:
+  - the formula (order, qualification, all-rounders, recency, final weight, inactivity);
+  - the pictures;
+  - rankings after real tournament matches, `+rankings`, `+myrank`, `+stats image`, the Image button, `+tour table image`, `+rerank`.
+- The website tests check the console endpoints, owner-only access and the public status page (which must not contain private data).
+- `tests/conftest.py` blanks the webhook variables, so tests never post to real webhooks from `.env`.
+
+---
+
+# Update 2.2.0 — website Guide, Word/PDF guides
+
+- **Website Guide** (`assets/guide.js`, `assets/guide.json`). `#/guide` (how to play), `#/guide/features`, `#/guide/commands[/<name>]` and `#/guide/rules`. `#/rules` still works: it was taken out of `PAGES` in `app.js`, and `NAV` maps it to the Guide tab. The Rules tab renders the existing `<template id="page-rules">`. Features and public commands live in `guide.json`, and `tests/test_guide.py` compares that file with the bot's registered commands: every public command must be listed, no hidden (owner) command may be, and every example must start with a real command.
+- **Owner commands hidden.** `+link` and `+rerank` were missing `hidden=True`, and the new test found them.
+- **Guides** in `docs/reads/` (Word + PDF), built by `docs/reads/build/` (docx-js; PDFs exported through Word). `facts.py` reads module docstrings, line counts, tests, `config.toml` and the registered commands, so the Developer Guide's tables come from the code.
+

@@ -7,6 +7,10 @@ from .commands.economy import economy
 from .commands.help import help_command
 from .commands.tournament import tournament
 from .commands.squad import squad
+from .commands.live import live
+from .commands.admin import admin
+from .commands.rankings import rankings_commands
+from .commands.diagnostics import diagnostics
 
 
 def load(bot):
@@ -17,5 +21,9 @@ def load(bot):
     economy(bot)
     tournament(bot)
     squad(bot)
+    live(bot)
+    admin(bot)
+    rankings_commands(bot)
+    diagnostics(bot)
     help_command(bot)
     error_handler(bot)

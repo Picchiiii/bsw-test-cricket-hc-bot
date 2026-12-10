@@ -139,6 +139,7 @@ async def test_lobby_and_stumps_survive_restart():
     stumps_msg = play_ch.messages[-1]
     assert "Match restored — Stumps" in stumps_msg.text()
     await w2.click(stumps_msg, a[0], "Start next day")
+    await w2.confirm_resume(play_ch)
     await w2.finish(mi2)
     assert mi2.crr_day == 2 and mi2.result["type"] == "draw"
 
@@ -206,6 +207,9 @@ async def test_live_snapshot_for_website_updates_each_ball():
     b = make_players(w, ["B0", "B1", "B2"], strategy=never_out)
     mi = await w.setup_match(ch, a, b, innings_overs=0)
     await wait_until(lambda: mi.overs >= 1 and mi.balls_this_over >= 3)
+    await w.cmd("pause", a[0], ch)          # hold play so the snapshot and the live state can be compared
+    await wait_until(lambda: not mi.awaiting_ball)
+    await asyncio.sleep(0.3)
     await w.bot.store.flush(mi)
     row = await match_row(w.db, mi.match_id)
     d = row["data"]
@@ -217,4 +221,5 @@ async def test_live_snapshot_for_website_updates_each_ball():
     json.dumps(d)
     mi.match_abandoned = True
     mi.interrupt.set()
+    mi.resume_event.set()
     await w.finish(mi)

@@ -146,6 +146,15 @@ CREATE TABLE IF NOT EXISTS bot_settings (
     updated_at INTEGER
 );
 
+-- Users the bot owner has blocked from using the bot anywhere (+blacklist).
+CREATE TABLE IF NOT EXISTS user_blacklist (
+    user_id TEXT PRIMARY KEY,
+    name TEXT DEFAULT '',
+    reason TEXT DEFAULT '',
+    added_by TEXT,
+    added_at INTEGER
+);
+
 -- Roles and channels of servers that run tournaments (lets the website show pickers).
 CREATE TABLE IF NOT EXISTS guild_meta (
     guild_id TEXT PRIMARY KEY,
@@ -297,3 +306,64 @@ CREATE TABLE IF NOT EXISTS web_sessions (
     expires_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_wsess_user ON web_sessions(user_id);
+
+-- ─────────────────────────────────────────────────────────────── telemetry (core/backend/telemetry.py)
+-- Recent log lines for the website owner console (the bot keeps the newest [logging] keep_log_lines).
+CREATE TABLE IF NOT EXISTS bot_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts REAL,
+    level TEXT,
+    source TEXT,
+    message TEXT,
+    detail TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_bot_logs_level ON bot_logs(level, id);
+
+-- Error reports: one row per distinct error; repeats within [webhooks] error_repeat_seconds bump `count`.
+CREATE TABLE IF NOT EXISTS bot_errors (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    signature TEXT,
+    kind TEXT,
+    message TEXT,
+    where_ TEXT,
+    traceback TEXT,
+    context TEXT,
+    count INTEGER DEFAULT 1,
+    first_seen INTEGER,
+    last_seen INTEGER,
+    resolved INTEGER DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_bot_errors_seen ON bot_errors(last_seen);
+
+-- Bot start / stop / reconnect and server join / leave (status page history, owner console).
+CREATE TABLE IF NOT EXISTS bot_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER,
+    kind TEXT,
+    detail TEXT DEFAULT '{}'
+);
+
+-- Uptime: heartbeats per hour (hour = unix time // 3600); expected = heartbeats a fully-up hour has.
+CREATE TABLE IF NOT EXISTS bot_uptime (
+    hour INTEGER PRIMARY KEY,
+    beats INTEGER DEFAULT 0,
+    expected INTEGER DEFAULT 60
+);
+
+-- ─────────────────────────────────────────────────────────────── player rankings (core/tournament/rankings.py)
+-- ICC-style ratings from tournament matches. kind = batting | bowling | allrounder. Rebuilt by the bot.
+CREATE TABLE IF NOT EXISTS player_rankings (
+    userid TEXT,
+    kind TEXT,
+    name TEXT,
+    rating INTEGER DEFAULT 0,
+    rank INTEGER DEFAULT 0,
+    prev_rank INTEGER DEFAULT 0,
+    best_rating INTEGER DEFAULT 0,
+    best_rank INTEGER DEFAULT 0,
+    matches INTEGER DEFAULT 0,
+    last_match_at INTEGER DEFAULT 0,
+    updated_at INTEGER,
+    PRIMARY KEY (userid, kind)
+);
+CREATE INDEX IF NOT EXISTS idx_rankings_kind ON player_rankings(kind, rank);

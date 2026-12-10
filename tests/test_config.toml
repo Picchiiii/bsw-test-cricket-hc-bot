@@ -20,6 +20,10 @@ last_man_bats = false
 use_custom_emojis = true
 cpu_delay = 0
 squad_check_seconds = 0
+next_player_timeout = 0.15
+resume_confirm_seconds = 0.5
+sub_confirm_seconds = 0.5
+scoreboard_resend_seconds = 0
 
 [economy]
 min_balls_for_rewards = 0

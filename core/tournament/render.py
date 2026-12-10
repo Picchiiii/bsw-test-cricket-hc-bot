@@ -250,13 +250,14 @@ def help_pages() -> list[discord.Embed]:
             "A server runs **one tournament at a time**. The bot keeps the teams, pools, fixtures, points table, "
             "knockout bracket and every player's tournament stats.\n\n"
             "**Fast start (organiser)**\n"
-            f"1. `{p}tour create <name>` — needs Manage Server\n"
+            f"1. `{p}tour create <name>` — needs Administrator\n"
             f"2. `{p}tour set format league|groups|knockout` and `{p}tour set overs 10`, `{p}tour set days 2`\n"
             f"3. `{p}tour open` — players `{p}tour register`, captains `{p}tour team create <name>`\n"
             f"4. `{p}tour start` — fixtures are drawn, rosters lock\n"
             f"5. For each match: `{p}create` → `{p}tm <match number>` → teams join → `{p}toss` → `{p}start`\n"
             "The result, table and bracket update by themselves when the match ends.\n\n"
-            f"Everyone: `{p}tour` (overview) • `{p}tour fixtures` • `{p}tour table` • `{p}tour bracket` • `{p}tour stats` • `{p}tour teams`"
+            f"Everyone: `{p}tour` (overview) • `{p}tour panel` (buttons) • `{p}tour fixtures` • `{p}tour table` • "
+            f"`{p}tour bracket` • `{p}tour stats` • `{p}tour teams`"
             + (f"\n🌐 Manage everything on the website too: {config.website_url}/#/tournaments" if config.website_url else ""))),
         ("👥 Players & captains", (
             f"`{p}tour register` — sign up (when registration is open)\n"
@@ -274,7 +275,8 @@ def help_pages() -> list[discord.Embed]:
             f"`{p}tour` — overview • `{p}tour rules` — format, points and match rules\n"
             f"`{p}tour teams` • `{p}tour team <name>` • `{p}tour players` (free agents)\n"
             f"`{p}tour fixtures [team|pool|live|todo]` • `{p}tour results`\n"
-            f"`{p}tour table [pool]` • `{p}tour bracket`\n"
+            f"`{p}tour table [pool] [image|text]` • `{p}tour bracket` — each comes with a picture (PNG); `image` sends just the picture\n"
+            f"`{p}tour panel` — a message with buttons for all of this (organiser buttons on the last row)\n"
             f"`{p}tour stats [runs|wickets|highest|average|strikerate|economy|best|sixes|fours|fifties|potm|mvp]`\n"
             f"`{p}tour player [@user]` — tournament stats for one player\n"
             f"`{p}tour history` — past tournaments in this server")),
@@ -289,7 +291,8 @@ def help_pages() -> list[discord.Embed]:
             f"`{p}tour team pool <team> <A-H>` • `{p}tour team seed <team> <n>` • `{p}tour draw [seeded]`\n"
             f"`{p}tour add @user` — register someone • `{p}tour autofill` — spread free agents over the teams\n"
             f"`{p}tour ban @user` / `{p}tour unban @user`\n"
-            f"`{p}tour staff add|remove @user` • `{p}tour host @user`")),
+            f"`{p}tour staff add|remove @user` • `{p}tour host @user`\n"
+            f"`{p}tour takeover` — bot owner: become the host (the old host stays an organiser)")),
         ("🛠️ Organisers — running it", (
             f"`{p}tour generate` — preview the fixture list • `{p}tour start` — begin\n"
             f"`{p}tm <number>` — mark the lobby in this channel as that match (`{p}tm off` to undo)\n"

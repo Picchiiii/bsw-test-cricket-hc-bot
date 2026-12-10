@@ -4,12 +4,16 @@ as a tournament match).
 `tour <subcommand> …` — see `tour help` or docs/TOURNAMENTS.md. Every change goes through
 TournamentManager.run(), the same path the website uses.
 """
+import asyncio
+import io
+import logging
+
 import discord
 from discord.ext import commands
 
 from core.backend.resolve import find_member
 from core.config import config
-from core.tournament import logic, render, schema, store
+from core.tournament import images, logic, render, schema, store
 from core.tournament.actions import TournamentError
 from core.tournament.views import ConfirmView, FixturePickView, InviteView
 from core.ui import theme
@@ -17,6 +21,7 @@ from core.ui.paginator import send_pages
 
 P = config.prefix
 NO_PING = discord.AllowedMentions.none()
+logger = logging.getLogger(__name__)
 
 
 def _is_mention(text) -> bool:
@@ -42,7 +47,7 @@ def tournament(bot: commands.Bot):
         t = await (store.active_for_guild(db, ctx.guild.id) if active else store.latest_for_guild(db, ctx.guild.id))
         if t is None:
             await say(ctx, f"There is no tournament {'running ' if active else ''}in this server. "
-                           f"Someone with **Manage Server** can start one with `{P}tour create <name>`.")
+                           f"An **Administrator** can start one with `{P}tour create <name>`.")
         return t
 
     async def do(ctx, t, action: str, params: dict | None = None):
@@ -78,6 +83,27 @@ def tournament(bot: commands.Bot):
             except Exception:
                 pass
         return False
+
+    async def picture(render_fn, name: str, *a):
+        """Render one tournament PNG in a worker thread; None (text only) if drawing fails."""
+        try:
+            png = await asyncio.to_thread(render_fn, *a)
+            return discord.File(io.BytesIO(png), filename=name)
+        except Exception:
+            logger.exception("could not draw %s", name)
+            return None
+
+    async def send_with_picture(ctx, embeds: list, file):
+        """The first embed shows the picture; text pages stay available with the arrows."""
+        if file is not None:
+            embeds[0].set_image(url=f"attachment://{file.filename}")
+        if len(embeds) == 1:
+            return await ctx.send(embed=embeds[0], file=file) if file is not None else await ctx.send(embed=embeds[0])
+        from core.ui.paginator import Paginator
+        view = Paginator(embeds, ctx.author.id)
+        kw = {"file": file} if file is not None else {}
+        view.message = await ctx.send(embed=embeds[0], view=view, **kw)
+        return view.message
 
     async def names_of(t) -> tuple[list, dict]:
         teams = await store.list_teams(db, t["tournament_id"])
@@ -171,7 +197,8 @@ def tournament(bot: commands.Bot):
             await say(ctx, "Nothing to show." if flt or only_results else
                       f"The fixture list hasn't been drawn yet. It is built on `{P}tour start` (preview with `{P}tour generate`).")
             return
-        await send_pages(ctx, render.fixtures_pages(t, fixtures, names, title))
+        pic = await picture(images.render_fixtures, "fixtures.png", t, fixtures, names, title)
+        await send_with_picture(ctx, render.fixtures_pages(t, fixtures, names, title), pic)
 
     async def c_results(ctx, args):
         await c_fixtures(ctx, args, only_results=True)
@@ -184,15 +211,25 @@ def tournament(bot: commands.Bot):
             await say(ctx, f"A knockout has no points table — see `{P}tour bracket`.")
             return
         tables, _, _ = await mgr.tables(t)
-        only = args[0] if args else None
-        await ctx.send(embed=render.table_embed(t, tables, only))
+        words = [a for a in args if a.lower() not in ("image", "img", "pic", "picture", "png", "text")]
+        image_only = any(a.lower() in ("image", "img", "pic", "picture", "png") for a in args)
+        text_only = any(a.lower() == "text" for a in args)
+        only = words[0] if words else None
+        shown = {g: rows for g, rows in tables.items() if only is None or g.upper() == only.upper()}
+        pic = None if text_only else await picture(images.render_table, "table.png", t, shown or tables)
+        if image_only and pic is not None:
+            await ctx.send(file=pic)       # just the picture, full size (easy to save and share)
+            return
+        await send_with_picture(ctx, [render.table_embed(t, tables, only)], pic)
 
     async def c_bracket(ctx, args):
         t = await current(ctx, active=False)
         if t is None:
             return
         _, names = await names_of(t)
-        await ctx.send(embed=render.bracket_embed(t, await store.list_fixtures(db, t["tournament_id"]), names))
+        fixtures = await store.list_fixtures(db, t["tournament_id"])
+        pic = await picture(images.render_bracket, "bracket.png", t, fixtures, names) if images.bracket_rounds(fixtures) else None
+        await send_with_picture(ctx, [render.bracket_embed(t, fixtures, names)], pic)
 
     async def c_stats(ctx, args):
         t = await current(ctx, active=False)
@@ -483,6 +520,26 @@ def tournament(bot: commands.Bot):
         if m is not None:
             await do(ctx, t, "host.transfer", {"user_id": m.id, "user_name": m.name})
 
+    async def c_takeover(ctx, args):
+        """Bot owner: become the host of this server's tournament (the old host stays on as an organiser)."""
+        if not await bot.is_owner(ctx.author):
+            await say(ctx, f"{theme.CROSS} Only the bot owner can take over a tournament.")
+            return
+        t = await current(ctx)
+        if t is None:
+            return
+        if str(t["host_id"]) == str(ctx.author.id):
+            await say(ctx, "You are already the host of this tournament.")
+            return
+        old_id, old_name = t["host_id"], t.get("host_name") or t["host_id"]
+        if not await confirm(ctx, args, f"Take over **{t['name']}**? You become the host; **{old_name}** stays on as an organiser."):
+            return
+        if old_id:
+            await store.add_staff(db, t["tournament_id"], old_id, old_name)
+        result = await do(ctx, t, "host.transfer", {"user_id": ctx.author.id, "user_name": ctx.author.name})
+        if result is not None:
+            await say(ctx, f"🛡️ The bot owner took over **{t['name']}** from <@{old_id}> — they keep organiser rights.")
+
     # ───────────────────────────────────────────────────────── teams
     async def c_team(ctx, args):
         if not args:
@@ -741,7 +798,7 @@ def tournament(bot: commands.Bot):
         "bracket": c_bracket, "knockout": c_bracket, "stats": c_stats, "leaders": c_stats, "lb": c_stats, "top": c_stats,
         "player": c_player, "me": c_me, "mine": c_me, "next": c_me,
         "settings": c_settings, "config": c_settings, "log": c_log, "audit": c_log, "history": c_history,
-        "staff": c_staff, "host": c_host,
+        "staff": c_staff, "host": c_host, "takeover": c_takeover, "takeown": c_takeover,
         "create": c_create, "new": c_create, "set": c_set,
         # organisers: allow substitutes from outside a team's registered squad (tour subs on|off)
         "subs": simple("settings.set", lambda a: {"key": "subs_outside_squad", "value": a[-1]} if a else None,
@@ -770,6 +827,128 @@ def tournament(bot: commands.Bot):
         "announce": simple("announce", lambda a: {"text": " ".join(a)} if a else None, "announce <text>"),
         "say": simple("announce", lambda a: {"text": " ".join(a)} if a else None, "announce <text>"),
     }
+
+    # ───────────────────────────────────────────────────────── button panel
+    class PanelContext:
+        """Lets a panel button run the same handler as the text command (they only need these attributes)."""
+
+        def __init__(self, interaction):
+            self.bot = bot
+            self.author = interaction.user
+            self.guild = interaction.guild
+            self.channel = interaction.channel
+            self.message = interaction.message
+
+        async def send(self, *a, **kw):
+            return await self.channel.send(*a, **kw)
+
+    ORGANISER_KEYS = {"open", "close", "start", "advance", "settings"}
+
+    class TournamentPanel(discord.ui.View):
+        """`tour panel`: public buttons (everyone), player buttons and organiser buttons."""
+
+        def __init__(self, tournament_id: str, timeout: float = 900):
+            super().__init__(timeout=timeout)
+            self.tournament_id = tournament_id
+            self.message = None
+
+        async def run(self, interaction: discord.Interaction, key: str, args=None):
+            if key in ORGANISER_KEYS:
+                t = await store.get(db, self.tournament_id)
+                if t is None or not await mgr.is_organizer(t, interaction.user):
+                    await interaction.response.send_message("Only tournament organisers can use that button.", ephemeral=True)
+                    return
+            await interaction.response.defer()
+            handler = COMMANDS[key]
+            await handler(PanelContext(interaction), list(args or []))
+
+        @discord.ui.button(label="Overview", emoji="🏆", style=discord.ButtonStyle.blurple, row=0)
+        async def overview(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "info")
+
+        @discord.ui.button(label="Table", emoji="📊", style=discord.ButtonStyle.grey, row=0)
+        async def table(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "table")
+
+        @discord.ui.button(label="Fixtures", emoji="🗓️", style=discord.ButtonStyle.grey, row=0)
+        async def fixtures(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "fixtures")
+
+        @discord.ui.button(label="Bracket", emoji="🎯", style=discord.ButtonStyle.grey, row=0)
+        async def bracket(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "bracket")
+
+        @discord.ui.button(label="Leaders", emoji="⭐", style=discord.ButtonStyle.grey, row=0)
+        async def leaders(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "stats")
+
+        @discord.ui.button(label="Register", emoji="✍️", style=discord.ButtonStyle.green, row=1)
+        async def register(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "register")
+
+        @discord.ui.button(label="My matches", emoji="🙋", style=discord.ButtonStyle.grey, row=1)
+        async def my_matches(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "me")
+
+        @discord.ui.button(label="Teams", emoji="🛡️", style=discord.ButtonStyle.grey, row=1)
+        async def teams(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "teams")
+
+        @discord.ui.button(label="Rules", emoji="📜", style=discord.ButtonStyle.grey, row=1)
+        async def rules(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "rules")
+
+        @discord.ui.button(label="Results", emoji="✅", style=discord.ButtonStyle.grey, row=1)
+        async def results(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "results")
+
+        @discord.ui.button(label="Open sign-ups", style=discord.ButtonStyle.grey, row=2)
+        async def open_registration(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "open")
+
+        @discord.ui.button(label="Close sign-ups", style=discord.ButtonStyle.grey, row=2)
+        async def close_registration(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "close")
+
+        @discord.ui.button(label="Start", emoji="▶️", style=discord.ButtonStyle.grey, row=2)
+        async def start(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "start")
+
+        @discord.ui.button(label="Advance", emoji="⏭️", style=discord.ButtonStyle.grey, row=2)
+        async def advance(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "advance")
+
+        @discord.ui.button(label="Settings", emoji="⚙️", style=discord.ButtonStyle.grey, row=2)
+        async def settings(self, interaction: discord.Interaction, button: discord.ui.Button):
+            await self.run(interaction, "settings")
+
+        async def on_timeout(self):
+            for child in self.children:
+                child.disabled = True
+            if self.message is not None:
+                try:
+                    await self.message.edit(view=self)
+                except Exception:
+                    pass
+
+    async def c_panel(ctx, args):
+        t = await current(ctx, active=False)
+        if t is None:
+            return
+        tid = t["tournament_id"]
+        e = render.overview(t, await store.list_teams(db, tid), await store.list_players(db, tid),
+                            await store.list_fixtures(db, tid))
+        e.add_field(name="🎛️ Buttons", value=(
+            "**Row 1–2** — everyone: overview, table & fixtures pictures, bracket, leaders, sign up, your matches, "
+            "teams, rules, results\n**Row 3** — organisers: open/close sign-ups, start, advance the stage, settings"),
+            inline=False)
+        view = TournamentPanel(tid)
+        view.message = await ctx.send(embed=e, view=view)
+
+    COMMANDS["panel"] = c_panel
+    COMMANDS["buttons"] = c_panel
+    COMMANDS["menu"] = c_panel
+    COMMANDS["dashboard"] = c_panel
 
     @bot.command(name="tournament", aliases=["tour", "tn", "tourney"],
                  help="Tournament mode: teams, pools, fixtures, tables and brackets. See `tour help`.")

@@ -225,8 +225,11 @@ async def test_scorecard_score_help_and_error_handler():
     mi = await w.setup_match(ch, a, b, innings_overs=2)
     await wait_until(lambda: 1 in mi.innings_scorecards and mi.innings == 2 and mi.overs >= 1)
     await w.cmd("scorecard", a[1], ch)
-    msg = ch.messages[-1]
-    assert "2nd innings" in msg.text() and msg.view is not None   # live card + innings switcher
+    # the match keeps playing, so other messages can arrive: find the scorecard reply itself
+    msg = next(m for m in reversed(ch.messages) if "2nd innings" in m.text() and m.view is not None)
+    mi.paused = True                     # hold play so the replies below are the last messages
+    mi.interrupt.set()
+    await asyncio.sleep(0.4)
     await w.cmd("sc", a[1], ch, "1")
     assert "1st innings" in last(ch) and "Bowling" in last(ch)
     await w.cmd("sc", a[1], ch, "4")
@@ -241,6 +244,7 @@ async def test_scorecard_score_help_and_error_handler():
     assert "1st innings" in msg.text()
     mi.match_abandoned = True
     mi.interrupt.set()
+    mi.resume_event.set()
     await w.finish(mi)
     for topic in (None, "rules", "economy", "stats", "lobby", "play"):
         await w.cmd("help", a[0], ch, topic)

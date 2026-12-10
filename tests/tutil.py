@@ -27,6 +27,7 @@ async def world():
     ch = w.channel("lobby")
     admin = Player(w, "Admin", strategy=strength_strategy)
     admin.member.guild_permissions.manage_guild = True
+    admin.member.guild_permissions.administrator = True
     return w, ch, admin
 
 

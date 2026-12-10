@@ -1,8 +1,9 @@
 """Squad commands: substitutes (`sub`), representatives (`setrep`) and CPU players (`cpu`).
 
 Substitutes
-    `sub <out> <in> [rep]` — host or the captain of <out>'s team. <in> must be in that team's **squad**:
-    in a tournament match the team's registered roster; in a friendly the team's bench (`join sub A|B`).
+    `sub <out> <in> [rep]` — the captain of <out>'s team (or the bot owner). A Yes / No prompt confirms it.
+    <in> must be in that team's **squad**: in a tournament match the team's registered roster; in a friendly
+    anyone who isn't in the match. Players from the opposing team (XI, bench, roster) can never come in.
     Works in the lobby and (unless switched off) during the match: the substitute takes over the
     outgoing player's place in the XI — at the crease, in the over, and the captaincy if they had it.
 
@@ -15,6 +16,7 @@ CPU players
 """
 import logging
 
+import discord
 from discord.ext import commands
 
 from core.config import config
@@ -22,6 +24,7 @@ from core.backend.cpu import is_cpu, new_cpu
 from core.backend.instance import join_segregate_player, leave_segregate_player, player_busy_elsewhere
 from core.backend.lobby import lobby_embed
 from core.backend.resolve import find_member
+from core.backend.permissions import is_bot_owner
 from core.ui import theme
 
 logger = logging.getLogger(__name__)
@@ -68,7 +71,7 @@ def squad(bot: commands.Bot):
 
     # ─────────────────────────────────────────────────────────── substitutes
     @bot.command(name="sub", aliases=["substitute", "subs"],
-                 help="Host/captain: bring a squad player in for someone. sub <out> <in> [rep]")
+                 help="Captain/owner: bring a squad player in for someone (Yes/No confirm). sub <out> <in> [rep]")
     @commands.guild_only()
     async def substitute(ctx: commands.Context, out_text=None, in_text=None, *flags):
         mi = get_match(ctx)
@@ -81,6 +84,21 @@ def squad(bot: commands.Bot):
         out = await resolve_person(mi, ctx.guild, out_text)
         sub = await resolve_person(mi, ctx.guild, in_text)
         as_rep = any(_norm(f) in ("r", "rep", "representative") for f in flags)
+        problem = await sub_problem(ctx, mi, out, sub)
+        if problem:
+            await ctx.send(problem)
+            return
+        side = mi.side_of(out)
+        when = "in the lobby" if not mi.game_started else f"(innings {mi.innings}, over {mi.overs}.{mi.balls_this_over})"
+        view = SubConfirmView(ctx.author.id)
+        view.message = await ctx.send(embed=theme.embed("🔁 Confirm substitution", (
+            f"**{sub.name}**{' (R)' if as_rep else ''} comes **in** for **{out.name}** in **{mi.team_name(side)}** "
+            f"{when}.\n**{out.name}** can't come back into this match.\n\n{ctx.author.mention}, is that right?"),
+            theme.GOLD, footer=f"Cancels itself after {int(view.timeout)}s"), view=view)
+        await view.wait()
+        if not view.value:
+            return
+        # things may have changed while the prompt was open: check again
         problem = await sub_problem(ctx, mi, out, sub)
         if problem:
             await ctx.send(problem)
@@ -151,13 +169,18 @@ def squad(bot: commands.Bot):
         if side is None:
             return f"**{out.name}** isn't playing in this match."
         info = getattr(mi, "tournament", None)
-        allowed = ctx.author == mi.host or ctx.author == mi.captain(side)
+        allowed = ctx.author == mi.captain(side) or await is_bot_owner(ctx.bot, ctx.author)
         if info and not allowed:
             allowed = ctx.author.id in (info.get("captains") or {}).get(side, [])
         if not allowed:
-            return f"Only the host or **{mi.team_name(side)}**'s captain can make substitutions."
+            return f"Only **{mi.team_name(side)}**'s captain (or the bot owner) can make substitutions for them."
         if sub == out:
             return "That's the same player."
+        other_side = mi.other(side)
+        if sub in mi.team(other_side) or sub in mi.bench.get(other_side, []) or \
+                any(s.get("member") == sub and s.get("side") == other_side for s in mi.subbed_out):
+            return (f"**{sub.name}** belongs to the opposing team (**{mi.team_name(other_side)}**) and can't be "
+                    f"substituted in for **{mi.team_name(side)}**.")
         if sub in mi.players:
             return f"**{sub.name}** is already playing in this match."
         if any(s.get("member") == sub for s in mi.subbed_out):
@@ -204,8 +227,8 @@ def squad(bot: commands.Bot):
             squad_txt = (f"anyone who isn't already in this match (players can also wait on the bench with "
                          f"`{p}join sub A|B` so captains can see who's available)")
         e = theme.embed("🔁 Substitutes", (
-            f"`{p}sub <player out> <player in>` — add `rep` to bring them in as a rep (R).\n"
-            f"Who: the host or that team's captain.\n"
+            f"`{p}sub <player out> <player in>` — add `rep` to bring them in as a rep (R). You confirm with **Yes / No**.\n"
+            f"Who: that team's captain (or the bot owner). Players from the other team can never come in.\n"
             f"Who can come in: {squad_txt}.\n"
             "When play resumes (next day or after a pause) the bot shows both squads first, so you can replace "
             "anyone who isn't there today.\n"
@@ -362,3 +385,45 @@ def squad(bot: commands.Bot):
         mi.touch()
         persist(mi)
         await ctx.send(f"🤖 Removed {', '.join(f'**{b.name}**' for b in gone)}.")
+
+
+class SubConfirmView(discord.ui.View):
+    """Yes / No confirmation for a substitution (only the person who asked can answer)."""
+
+    def __init__(self, user_id: int):
+        super().__init__(timeout=float(config.game.get("sub_confirm_seconds", 60) or 60))
+        self.user_id = user_id
+        self.value = None
+        self.message = None
+
+    async def answer(self, interaction, value: bool):
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message("Only the captain who asked can confirm this substitution.",
+                                                    ephemeral=True)
+            return
+        if self.value is not None:
+            await interaction.response.send_message("Already answered.", ephemeral=True)
+            return
+        self.value = value
+        self.stop()
+        await interaction.response.defer()
+        if self.message is not None:
+            try:
+                await self.message.edit(content="✅ Confirmed." if value else "✖️ Substitution cancelled.", view=None)
+            except Exception:
+                pass
+
+    @discord.ui.button(label="Yes", emoji="✅", style=discord.ButtonStyle.green)
+    async def yes(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.answer(interaction, True)
+
+    @discord.ui.button(label="No", emoji="✖️", style=discord.ButtonStyle.red)
+    async def no(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.answer(interaction, False)
+
+    async def on_timeout(self):
+        if self.value is None and self.message is not None:
+            try:
+                await self.message.edit(content="⌛ No answer — the substitution was cancelled.", view=None)
+            except Exception:
+                pass

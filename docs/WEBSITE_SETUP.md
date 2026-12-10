@@ -67,11 +67,19 @@ does not match `https://<your-site>/api/auth` exactly (check `SITE_URL` if you u
 
 | Address | Who | What |
 |---|---|---|
-| `/#/` `/#/results` `/#/leaderboard` `/#/match/<id>` `/#/player/<id>` | everyone | Live scores and stats (unchanged) |
+| `/#/` | everyone | Live matches, **tournaments being played** (progress, MVP), **coming-up fixtures**, latest results, leaders, totals |
+| `/#/results` `/#/match/<id>` | everyone | All results; full scorecards and commentary |
+| `/#/leaderboard/<sort>` | everyone | runs, wickets, wins, average, **strikerate**, highest, **fifties**, sixes, **fours**, **economy**, **fivefors**, hattricks, potm, coins |
+| `/#/player/<id>` | everyone | Career figures, **ranking cards**, **friendly v tournament split**, **one line per tournament**, form, recent matches (tagged friendly/tournament) |
+| `/#/guide` | everyone | **Guide**: How to play (step by step), Features, Commands (every public command, searchable; `/#/guide/commands/<name>` opens one) and Rules. Commands and features come from `assets/guide.json` |
+| `/#/rules` (`/#/guide/rules`) | everyone | **Rules**: game rules, AFK, results, reps/subs, tournament rules |
 | `/#/tournaments` | everyone | Running tournaments, honours board |
-| `/#/tournament/<id>` | everyone (members only if `public` is off) | Overview, table, fixtures, bracket, teams, stats |
+| `/#/tournament/<id>` | everyone (members only if `public` is off) | Overview, table (points bar, NRR, for/against, Q badges, **Download as image**), fixtures, **bracket line diagram**, teams, stats |
 | `/#/tournament/<id>/manage` | organisers | Run the tournament |
-| `/#/dashboard` | logged in | My tournaments, my servers, create |
+| `/#/dashboard` | logged in | My tournaments, my servers, create (servers where you have **Administrator**) |
+| `/#/rankings/<kind>` | everyone | ICC-style **batting / bowling / all-rounder rankings** from tournament matches, with movement and best rating |
+| `/#/status` | everyone | **Status page**: bot online/offline, uptime, version, latency, every system, 90-day uptime bars, recent restarts |
+| `/#/status/console` `/errors` `/events` | bot owner (`OWNER_IDS`) | **Owner console**: live log tail, error reports with traceback and context (Resolve/Reopen), events, bot process details |
 | `/#/admin` | bot owner (`OWNER_IDS`) | Server whitelist, wallets, economy settings |
 
 The tournament section uses a dark-wood header and its own colours so it is never mistaken for the
@@ -82,6 +90,17 @@ innings and the players substituted out under the squads, and show CPU players w
 The tournament **Manage → Settings** form shows the new "Reps & substitutes" settings automatically (the
 bot publishes its settings schema). Redeploy the `website` folder to get the new tags; no new environment variable is needed.
 
+**After the 2.0.0 update:** redeploy the website folder (no new environment variables, still 11 serverless
+functions). The *Create* button now needs the Administrator permission, which the login session records;
+people who were already logged in should log out and in once to see it. The bot checks the permission
+again either way.
+
+**After the 2.1.0 update:** start the updated bot once (it creates the new tables), then redeploy the
+website folder. There are no new environment variables and still 11 serverless functions: the status page
+reads `/api/health?view=status` and the owner console `/api/manage?console=…`. The status page shows
+"Bot offline" until the updated bot has written its first heartbeat (within a minute of starting). The owner
+console uses the same `OWNER_IDS` as the owner panel.
+
 ## 6. Security notes
 
 * The session cookie is `HttpOnly`, `SameSite=Lax`, `Secure`; only a SHA-256 hash of it is stored. Sessions last 7 days.
@@ -89,6 +108,8 @@ bot publishes its settings schema). Redeploy the `website` folder to get the new
   against the member's real Discord roles and permissions. The owner panel is checked twice: `OWNER_IDS`
   on the site and the bot's own owner list.
 * Requests older than 15 minutes are discarded instead of run.
+* The public status page never shows server names, hosts, process IDs or error text. Log lines and error
+  reports (which can contain user names, server names and message text) are only served to `OWNER_IDS`.
 
 ## 7. Local preview
 

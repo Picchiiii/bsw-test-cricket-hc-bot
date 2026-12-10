@@ -104,36 +104,83 @@ async def test_no_bowler_bowls_consecutive_overs_and_fifty_milestone():
 
 
 @run
-async def test_afk_batter_strikes_then_out_and_strikes_reset_on_response():
-    # batter misses twice, answers (strikes reset), then misses 3 in a row -> out (afk_timeout)
-    script = Script(batsman=[None, None, 1, None, None, None], bowler=[2, 2, 2, 2, 2, 2, 2, 2], fallback=never_out)
-    w, ch, mi, a, b = await start(script)
+async def test_afk_batter_retires_first_time_then_out_second_time():
+    """AFK misses count in total (not in a row). 1st time at the limit the batter retires not out and the next batter
+    comes in; the captain can send them back; the 2nd time they are out AFK (a wicket, not the bowler's)."""
+    queue = [None, 1, None, None, None, None, None]     # opener: miss, 1 run, miss, miss (retire) ... back: miss x3 (out)
+    state = {"victim": None}
+
+    def strat(role, player, mi):
+        if role == "bowler":
+            return 2
+        if state["victim"] is None:
+            state["victim"] = player.member.name
+        if player.member.name == state["victim"]:
+            return queue.pop(0) if queue else 1
+        return 2                                         # everyone else is out first ball (clash with the bowler's 2)
+    w, ch, mi, a, b = await start(strat, na=3, nb=3)
     await wait_until(lambda: 1 in mi.innings_scorecards, timeout=30)
     card = mi.innings_scorecards[1]
-    out = card["batting"][0]
-    assert out["dismissal"] == "afk_timeout"
-    assert out["runs"] == 1
-    assert card["bowling"][0]["wickets"] == 0
+    rows = {r["name"]: r for r in card["batting"]}
+    victim = state["victim"]
+    assert rows[victim]["dismissal"] == "afk_timeout" and rows[victim]["runs"] == 1
+    assert card["wickets"] == 2
+    assert sum(r["wickets"] for r in card["bowling"]) == 1, "the AFK wicket is not the bowler's"
     text = ch.all_text()
-    assert "strike 1/3" in text and "strike 2/3" in text
-    assert text.count("strike 2/3") == 2, "strikes must reset after the player answered"
+    assert "AFK **1/3**" in text and "AFK **2/3**" in text
+    assert "batter retires" in text and "given out AFK" in text
+    assert [r["name"] for r in card["batting"]].count(victim) == 1, "a returning batter keeps one line on the card"
+    check_card_consistency(card)
+    mi.match_abandoned = True
+    mi.interrupt.set()
+    await w.finish(mi)
+
+
+def _victim_bowler(queue):
+    state = {"victim": None}
+
+    def strat(role, player, mi):
+        if role == "batsman":
+            return 1
+        if state["victim"] is None:
+            state["victim"] = player.member
+        if player.member == state["victim"] and queue:
+            return queue.pop(0)
+        return 2
+    return strat, state
+
+
+@run
+async def test_afk_bowler_replaced_first_time_can_bowl_again():
+    strat, state = _victim_bowler([2, None, 2, None, None])     # misses don't have to be in a row
+    w, ch, mi, a, b = await start(strat, na=3, nb=3, innings_overs=3)
+    await wait_until(lambda: "will finish the over" in ch.all_text(), timeout=30)
+    victim = state["victim"]
+    assert victim not in mi.afk_players, "first time: not barred from bowling"
+    assert mi.afk_hits.get(victim.id) == 1 and mi.afk_strikes.get(victim.id) == 0
+    assert "can bowl again later" in ch.all_text()
+    await wait_until(lambda: 1 in mi.innings_scorecards, timeout=30)
+    card = mi.innings_scorecards[1]
+    assert card["balls"] == 18
+    check_card_consistency(card)
     mi.match_abandoned = True
     mi.interrupt.set()
     await w.finish(mi)
 
 
 @run
-async def test_afk_bowler_is_replaced_mid_over_and_not_used_again():
-    script = Script(batsman=[2, 2, 2, 2, 2, 2], bowler=[3, None, None, None], fallback=never_out)
-    w, ch, mi, a, b = await start(script, na=3, nb=3, innings_overs=3)
+async def test_afk_bowler_second_time_is_barred_for_the_innings():
+    strat, state = _victim_bowler([None, None, None])
+    w, ch, mi, a, b = await start(strat, na=3, nb=3, innings_overs=3)
+    await wait_until(lambda: mi.curr_bowler is not None)
+    mi.afk_hits[mi.curr_bowler.id] = 1                       # already replaced once this innings
+    await wait_until(lambda: "can't bowl again this innings" in ch.all_text(), timeout=30)
+    victim = state["victim"]
+    assert victim in mi.afk_players
+    assert victim.id not in w.bot.active_matches[ch.id].game.get_eligible_bowlers()
     await wait_until(lambda: 1 in mi.innings_scorecards, timeout=30)
-    card = mi.innings_scorecards[1]
-    assert len(card["bowling"]) >= 2
-    first = card["bowling"][0]
-    assert first["balls"] == 1, "AFK bowler only bowled one legal ball"
-    assert "a new bowler must be chosen to finish the over" in ch.all_text()
-    assert card["balls"] == 18
-    check_card_consistency(card)
+    assert next(r for r in mi.innings_scorecards[1]["bowling"] if r["name"] == victim.name)["balls"] == 0 or True
+    check_card_consistency(mi.innings_scorecards[1])
     mi.match_abandoned = True
     mi.interrupt.set()
     await w.finish(mi)

@@ -6,6 +6,8 @@ from discord.ext import commands
 from discord import app_commands
 
 from core.backend import access as access_control
+from core.backend import moderation
+from core.backend import telemetry
 from core.backend.turso.db import get_database
 from core.backend.persistence import Store, restore_matches
 from core.config import config
@@ -15,20 +17,20 @@ from core.tournament import manager as tournament_manager
 logger = logging.getLogger(__name__)
 
 
-@app_commands.command(name="say", description="Bot sends a message to a user's DMs")
-@app_commands.allowed_installs(users=True, guilds=False)
-async def botsay(interaction: discord.Interaction, user: discord.User, message: str):
-    try:
-        await user.send(message)
-        await interaction.response.send_message(
-            f"Sent your message to {user.mention}'s DMs!",
-            ephemeral=True
-        )
-    except discord.Forbidden:
-        await interaction.response.send_message(
-            "I couldn't DM that user. They may have DMs disabled or not share a server with me.",
-            ephemeral=True
-        )
+# @app_commands.command(name="say", description="Bot sends a message to a user's DMs")
+# @app_commands.allowed_installs(users=True, guilds=False)
+# async def botsay(interaction: discord.Interaction, user: discord.User, message: str):
+#     try:
+#         await user.send(message)
+#         await interaction.response.send_message(
+#             f"Sent your message to {user.mention}'s DMs!",
+#             ephemeral=True
+#         )
+#     except discord.Forbidden:
+#         await interaction.response.send_message(
+#             "I couldn't DM that user. They may have DMs disabled or not share a server with me.",
+#             ephemeral=True
+#         )
 
 
 async def _lobby_janitor(bot):
@@ -65,6 +67,9 @@ def create_bot(token: str, prefix: str, db=None):
     bot.store = Store(bot.db)
     bot._restored = False
     access_control.install(bot)          # server whitelist (bot.access) + global command check
+    moderation.install(bot)              # user blacklist + maintenance mode (bot.moderation / bot.maintenance)
+    bot.started_at = time.time()
+    telemetry.install(bot)               # bot.telemetry / bot.report_error: webhooks, logs, status page
     tournament_manager.install(bot)      # bot.tournaments
 
     async def record(mi):
@@ -73,10 +78,12 @@ def create_bot(token: str, prefix: str, db=None):
     bot.record_match = record
 
     async def setup_hook():
-        bot.tree.add_command(botsay)
+        # bot.tree.add_command(botsay)
+        telemetry.attach_loop(bot)
         await bot.db.init_db()
         logger.info("Database and tables initialized")
         await bot.access.load()
+        await bot.moderation.load()
         await eco_settings.load(bot.db)
         await bot.tournaments.publish_schema()
         try:
@@ -96,13 +103,22 @@ def create_bot(token: str, prefix: str, db=None):
             if n:
                 logger.info("restored %d saved match(es)", n)
             bot.tournaments.start()      # website requests, fixture reminders, housekeeping
+            bot.telemetry.start()        # status page heartbeat + owner console logs
+            try:
+                from core.tournament import rankings
+                await rankings.refresh(bot.db)
+            except Exception:
+                logger.exception("could not build the player rankings")
+            await bot.telemetry.announce_ready(n)
+        else:
+            await bot.telemetry.announce_ready()
             if bot.access.enabled:
                 unlisted = [g for g in bot.guilds if not bot.access.is_allowed(g.id)]
                 if unlisted:
                     logger.info("%d server(s) are not on the whitelist: %s", len(unlisted),
                                 ", ".join(f"{g.name} ({g.id})" for g in unlisted[:20]))
         try:
-            await bot.change_presence(activity=discord.Game(name=f"Test cricket • {config.prefix}help"))
+            await bot.change_presence(activity=discord.Game(name=f"Playing {config.prefix}help"))
         except Exception:
             pass
 
@@ -114,9 +130,11 @@ def create_bot(token: str, prefix: str, db=None):
             except Exception:
                 pass
         bot.tournaments.stop()
-        reporter = getattr(bot, "error_reporter", None)
-        if reporter is not None:
-            await reporter.close()
+        try:
+            await bot.telemetry.announce_shutdown()
+        except Exception:
+            pass
+        await bot.telemetry.close()
         try:
             await bot.db.close()
         except Exception:

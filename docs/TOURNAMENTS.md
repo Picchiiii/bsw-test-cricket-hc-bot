@@ -10,7 +10,7 @@ Command: **`+tour`** (also `+tournament`, `+tn`). `+t` is the toss, so it could 
 ## 1. The quick version
 
 ```
-+tour create Summer Cup           (needs Manage Server)
++tour create Summer Cup           (needs Administrator)
 +tour set format groups           league | groups | knockout
 +tour set overs 10                match rules for every tournament match
 +tour set days 2
@@ -32,13 +32,17 @@ last match is decided the tournament closes itself and crowns the champion.
 
 ## 2. Who can do what
 
+Creating a tournament (`+tour create`, or *Create* on the website) needs the **Administrator**
+permission (the server owner always has it). Manage Server alone is no longer enough to create one, but
+it still makes you an organiser of a running tournament.
+
 | Role | How you get it | Can |
 |---|---|---|
 | Organiser | **Manage Server** permission, the tournament host, anyone added with `+tour staff add`, anyone holding an organiser role (`+tour role organizer @role`) | Everything in the tournament |
 | Captain | Created the team, or was made captain | Manage their own team while rosters are open; start their own fixtures |
 | Vice-captain | `+tour team vice @user` | Invite and kick; start the team's fixtures |
 | Player | `+tour register` | Join/leave teams, answer invites |
-| Bot owner | — | Everything, plus prize settings |
+| Bot owner | — | Everything, plus prize settings. `+tour takeover` makes the owner the host (the previous host is kept on the staff list as an organiser, and the change is in the log) |
 
 ## 3. Formats
 
@@ -96,8 +100,9 @@ runs and wickets count in the tournament stats.
 | `+tour rules` | Format, match rules and points |
 | `+tour teams` • `+tour team <name or tag>` | All teams • one team's squad and matches |
 | `+tour players` | Free agents (and banned players) |
-| `+tour fixtures [team \| pool letter \| live \| todo \| done \| knockout]` • `+tour results` | Fixture list |
-| `+tour table [pool]` • `+tour bracket` | Points table • knockout bracket |
+| `+tour fixtures [team \| pool letter \| live \| todo \| done \| knockout]` • `+tour results` | Fixture list, with a **PNG picture** (first 40 matches) and text pages |
+| `+tour table [pool]` • `+tour bracket` | Points table • knockout bracket — both with a **PNG picture** (the bracket is drawn with connecting lines; the table shows qualifying places and the last-5 form) |
+| `+tour panel` (`buttons`, `menu`, `dashboard`) | A message with buttons: Overview, Table, Fixtures, Bracket, Leaders • Register, My matches, Teams, Rules, Results • organisers only: Open sign-ups, Close sign-ups, Start, Advance, Settings |
 | `+tour stats [runs\|wickets\|highest\|average\|strikerate\|economy\|best\|sixes\|fours\|fifties\|potm\|mvp]` | Tournament leaderboards |
 | `+tour player [@user]` • `+tour me` | One player's tournament stats • your team, next matches, invites |
 | `+tour history` | Past tournaments of this server |
@@ -188,12 +193,16 @@ and carries on — nothing else is affected.
 ## 7. On the website
 
 `<site>/#/tournaments` lists running tournaments and an honours board of past champions.
-Each tournament has Overview, Table, Fixtures, Bracket, Teams and Stats pages.
+Each tournament has Overview, Table, Fixtures, Bracket, Teams and Stats pages. The **Table** shows points
+(with a bar), net run rate, runs for/against, no-results, the last-5 form and a **Q** mark for
+qualifying places. The **Bracket** is a line diagram: winners' paths are drawn in gold and played
+matches link to their scorecards. The home page lists tournaments being played and the next fixtures.
 
 After **Log in with Discord**:
 
 * **My tournaments** — the ones you play in, the ones you run, and your servers (with *Create* for
-  servers you manage).
+  servers where you have **Administrator**; log out and in again once if the button is missing after
+  this update).
 * On a tournament page, players can register, create/join/leave a team and answer invites.
 * Organisers get a **Manage** tab: lifecycle buttons, every setting (roles and channels as pick-lists),
   teams and rosters, schedule and results, organisers, announcements and the log.

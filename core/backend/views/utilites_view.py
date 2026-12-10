@@ -27,10 +27,10 @@ class ChannelLinkView(discord.ui.View):
 
 
 class MatchLinksView(discord.ui.View):
-    """Link buttons under the result card (website scorecard)."""
+    """Link button to the match page on the website (result card, live scoreboard, stumps, +pl)."""
 
-    def __init__(self, match_instance):
+    def __init__(self, match_instance, label: str = "Full scorecard"):
         super().__init__(timeout=None)
         url = theme.match_url(match_instance.match_id)
         if url:
-            self.add_item(discord.ui.Button(label="Full scorecard", emoji="📊", style=discord.ButtonStyle.link, url=url))
+            self.add_item(discord.ui.Button(label=label, emoji="📊", style=discord.ButtonStyle.link, url=url))

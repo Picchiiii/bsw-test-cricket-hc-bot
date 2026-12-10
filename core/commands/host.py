@@ -37,7 +37,7 @@ def host(bot: commands.Bot):
         if not getattr(mi, "tournament", None):
             return False
         await ctx.send(f"This is a tournament match — {what} come from **{mi.tournament['name']}** "
-                       f"(`{config.prefix}t settings`). Use `{config.prefix}tm off` to make it a friendly.")
+                       f"(`{config.prefix}tour settings`). Use `{config.prefix}tm off` to make it a friendly.")
         return True
 
     @bot.command(name="create", aliases=["c"], help="Create a test match lobby in this channel.")
@@ -45,6 +45,10 @@ def host(bot: commands.Bot):
     async def create_match(ctx: commands.Context):
         if ctx.channel.id in ctx.bot.active_matches:
             await ctx.send("A match is already active in this channel.")
+            return
+        maint = getattr(ctx.bot, "maintenance", None)
+        if maint is not None and maint.active and not await ctx.bot.is_owner(ctx.author):
+            await ctx.send(maint.blocked_text())
             return
         other = player_busy_elsewhere(ctx.bot, ctx.author, ctx.channel.id)
         if other:

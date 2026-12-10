@@ -10,7 +10,10 @@ from harness import World, make_players, random_strategy
 from util import run
 from core.backend.turso.db import TursoDB
 
-WEBSITE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "website")
+_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "website")
+# the website lives in its own repository folder inside website/
+WEBSITE = next((os.path.join(_ROOT, d) for d in sorted(os.listdir(_ROOT)) if os.path.isfile(os.path.join(_ROOT, d, "package.json"))),
+               _ROOT) if os.path.isdir(_ROOT) else _ROOT
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
@@ -55,6 +58,7 @@ async def test_website_tournaments_login_and_manage_with_the_bot_running():
         ch = w.channel("lobby")
         admin = Player(w, "Admin", strategy=tutil.strength_strategy)
         admin.member.guild_permissions.manage_guild = True
+        admin.member.guild_permissions.administrator = True
         outsider = discord.User("Outsider")
         w.bot.users[outsider.id] = outsider
         discord.Role(ch.guild, "Umpires")
@@ -64,6 +68,14 @@ async def test_website_tournaments_login_and_manage_with_the_bot_running():
         lions = next(f["number"] for f in fx if "Lions" in (names[f["team_a_id"]], names[f["team_b_id"]]))
         await tutil.play_fixture(w, lions, teams)
         await w.bot.tournaments.housekeeping()          # heartbeat, server list, roles/channels for the site
+        # status page + owner console data: a heartbeat, an error report, log lines, an event
+        try:
+            raise ZeroDivisionError("console test")
+        except ZeroDivisionError as e:
+            await w.bot.report_error(e, where="website test")
+        await w.bot.telemetry.event("start", {"version": "test"})
+        await w.bot.telemetry.write_status()
+        await w.bot.telemetry.flush_logs()
 
         env = dict(os.environ, TURSO_DATABASE_URL=srv.url, TURSO_AUTH_TOKEN="secret-token", DISCORD_CLIENT_ID="cid",
                    DISCORD_CLIENT_SECRET="secret", TEST_USER=str(admin.member.id), TEST_GUILD=str(ch.guild.id),

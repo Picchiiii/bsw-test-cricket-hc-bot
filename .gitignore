@@ -7,3 +7,6 @@ website/node_modules/
 website/.vercel/
 env_web.txt
 website
+# guide builder (docs/reads/build)
+node_modules/
+docs/reads/build/facts.json

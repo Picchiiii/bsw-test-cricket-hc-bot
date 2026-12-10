@@ -38,8 +38,56 @@ def owner(bot: commands.Bot):
             f"`{p}eco role @role <amount> [reason]` — pay everyone with a role\n"
             f"`{p}eco config` — amounts & switches • `{p}eco config <name> <value>`\n"
             f"`{p}eco stats` — coins in circulation"), inline=False)
-        e.add_field(name="Maintenance", value=f"`{p}matches` • `{p}dump` • `{p}sync` • `{p}importprofile @user`", inline=False)
+        e.add_field(name="Matches & players", value=(
+            f"`{p}forceend draw|abandon|A|B [#channel|match id]` — end a match now\n"
+            f"`{p}resetstats @user [@user …]` — wipe career, friendly & tournament stats (coins kept)\n"
+            f"`{p}blacklist @user [reason]` • `{p}blacklist list` • `{p}unblacklist @user`"), inline=False)
+        e.add_field(name="Maintenance", value=(
+            f"`{p}maintenance on [reason]|off` — block new lobbies/matches\n"
+            f"`{p}botstats` — servers, live matches, uptime, database\n"
+            f"`{p}matches` • `{p}dump` • `{p}sync` • `{p}importprofile @user`"), inline=False)
+        e.add_field(name="Diagnostics", value=(
+            f"`{p}webhooks` • `{p}webhooks test [errors|guilds|status]` — error / server / status webhooks\n"
+            f"`{p}errors [all]` • `{p}error <id> [resolve]` — error reports with full context\n"
+            f"`{p}logs [count] [info|warning|error] [words]` — recent log lines • `{p}testerror`\n"
+            f"`{p}rerank` — rebuild the player rankings now\n"
+            f"Website: **Status** page (everyone) + owner console (log in as the owner)"), inline=False)
         await ctx.send(embed=e)
+
+
+    @bot.command(name="link", hidden=True)
+    @commands.is_owner()
+    async def getinvite(ctx, server_id: int):
+        guild = bot.get_guild(server_id)
+
+        if guild is None:
+            await ctx.send("❌ Bot is not in that server.")
+            return
+
+        for channel in guild.text_channels:
+            permissions = channel.permissions_for(guild.me)
+
+            if permissions.view_channel and permissions.create_instant_invite:
+                try:
+                    invite = await channel.create_invite(
+                        max_age=0,
+                        max_uses=0,
+                        unique=True,
+                        reason="Invite requested by bot owner"
+                    )
+
+                    await ctx.author.send(
+                        f"✅ **Server:** {guild.name}\n"
+                        f"**Invite:** {invite.url}"
+                    )
+
+                    await ctx.send("📩 Invite sent to your DMs!")
+                    return
+
+                except discord.Forbidden:
+                    continue
+
+        await ctx.send("❌ No channel found where I can create an invite.")
 
     @bot.command(name="ping", aliases=["p"], help="Check the bot's latency.")
     async def ping(ctx: commands.Context):

@@ -126,7 +126,8 @@ class MatchInstance:
         self.follow_on_enforced = False
         self.min_declare_overs = self.match_settings['min_declare_overs']
         self.no_balls_this_over = 0
-        self.afk_strikes = {}          # {player_id: consecutive misses}
+        self.afk_strikes = {}          # {player_id: missed balls in the current AFK count (in total, not in a row)}
+        self.afk_hits = {}             # {player_id: times the AFK limit was reached this innings}
         self.stumps_called = False
         self.extras = 0                # no-ball runs this innings
         self.retired_not_out = 0       # reps retired at the run cap without it counting as a wicket (this innings)
@@ -140,6 +141,12 @@ class MatchInstance:
         self.batting_order = []        # ids in order they came to the crease (current innings)
         self.bowling_order = []        # ids in order they first bowled (current innings)
         self.commentary = deque(maxlen=60)
+        # Every delivery of the match (for timeline / prevovers / h2h). Compact rows:
+        # [innings, over_no (1-based), ball_in_over (1-6, the delivery being bowled), batter_ix, bowler_ix,
+        #  bat_pick | None, bowl_pick | None, code]   code: "0"-"6" runs, "W" out, "NB" no-ball, "A" AFK miss
+        # batter_ix / bowler_ix index into ball_ids (player ids as strings, append-only).
+        self.ball_log: list = []
+        self.ball_ids: list = []
         self.over_runs = 0             # runs conceded in the current over (maidens / over summary)
         self.over_wickets = 0
         self.potm = None               # player of the match id
@@ -161,6 +168,9 @@ class MatchInstance:
         self.awaiting_ball = False     # True while both players are being asked for a ball (safe moment to sub)
         self.squad_check_pending = False  # set by resume: show the squads before the next ball
         self.squad_check_view = None   # the "squads for today" prompt shown when play resumes (subs allowed)
+        self.resume_view = None        # pending "both captains confirm" resume request
+        self.scoreboard_sig = None     # score the live scoreboard last showed when it was (re)sent
+        self.scoreboard_sent_at = 0.0  # when the live scoreboard was last sent as a new message
         self.restored = False
 
     # ------------------------------------------------------------------ helpers
@@ -243,6 +253,41 @@ class MatchInstance:
     def touch(self):
         self.last_activity = time.time()
 
+    # ---------------------------------------------------------------- ball log
+    def ball_ix(self, player) -> int | None:
+        if player is None:
+            return None
+        pid = str(getattr(player, "id", player))
+        try:
+            return self.ball_ids.index(pid)
+        except ValueError:
+            self.ball_ids.append(pid)
+            return len(self.ball_ids) - 1
+
+    def log_ball(self, bat_pick, bowl_pick, code: str, batter=None, bowler=None):
+        """Record one delivery (or AFK miss) for the timeline / previous-overs / h2h commands."""
+        batter = batter if batter is not None else self.curr_batsman
+        bowler = bowler if bowler is not None else self.curr_bowler
+        # call BEFORE the ball changes the score: over/ball are the delivery being bowled (NB/AFK are replayed)
+        self.ball_log.append([self.innings, self.overs + 1, self.balls_this_over + 1,
+                              self.ball_ix(batter), self.ball_ix(bowler), bat_pick, bowl_pick, str(code)])
+
+    def balls_for(self, player_id, role: str | None = None) -> list[dict]:
+        """Deliveries involving this player, oldest first. role: 'bat' | 'bowl' | None (both)."""
+        pid = str(player_id)
+        if pid not in self.ball_ids:
+            return []
+        ix = self.ball_ids.index(pid)
+        out = []
+        for inn, over, ball, bi, wi, bp, wp, code in self.ball_log:
+            if role in (None, "bat") and bi == ix:
+                out.append({"innings": inn, "over": over, "ball": ball, "role": "bat", "pick": bp, "opp_pick": wp,
+                            "code": code, "opponent": self.ball_ids[wi] if wi is not None else None})
+            elif role in (None, "bowl") and wi == ix:
+                out.append({"innings": inn, "over": over, "ball": ball, "role": "bowl", "pick": wp, "opp_pick": bp,
+                            "code": code, "opponent": self.ball_ids[bi] if bi is not None else None})
+        return out
+
     # ------------------------------------------------------------- persistence
     def to_state(self, teams: dict | None = None) -> dict:
         """JSON-serialisable snapshot of everything needed to resume this match."""
@@ -314,6 +359,8 @@ class MatchInstance:
             "innings_batting": {str(k): v for k, v in self.innings_batting.items()},
             "batting_order": self.batting_order, "bowling_order": self.bowling_order,
             "commentary": list(self.commentary),
+            "ball_log": self.ball_log, "ball_ids": self.ball_ids,
+            "afk_hits": {str(k): v for k, v in self.afk_hits.items()},
             "over_runs": self.over_runs, "over_wickets": self.over_wickets,
             "tournament": self.tournament,
             "teams": ser_teams,
@@ -396,6 +443,9 @@ class MatchInstance:
         mi.afk_players = [m for m in [await resolve(i) for i in state.get("afk_players", [])] if m is not None]
         mi.ten_over_history = deque(state.get("ten_over_history", []), maxlen=10)
         mi.afk_strikes = {int(k): v for k, v in state.get("afk_strikes", {}).items()}
+        mi.afk_hits = {int(k): v for k, v in (state.get("afk_hits") or {}).items()}
+        mi.ball_log = [list(b) for b in state.get("ball_log") or []]
+        mi.ball_ids = [str(x) for x in state.get("ball_ids") or []]
         mi.innings_scorecards = {int(k): v for k, v in state.get("innings_scorecards", {}).items()}
         mi.innings_batting = {int(k): v for k, v in state.get("innings_batting", {}).items()}
         mi.commentary = deque(state.get("commentary", []), maxlen=60)

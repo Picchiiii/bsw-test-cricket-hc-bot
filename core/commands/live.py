@@ -1,0 +1,217 @@
+"""In-match commands: who goes next (`np`), per-player match stats, timelines, previous overs, head-to-head,
+commentary, squads and the match situation."""
+import logging
+
+from discord.ext import commands
+
+from core.backend.permissions import can_set_next
+from core.commands.squad import resolve_person
+from core.config import config
+from core.tournament import store as tstore
+from core.ui import theme
+from core.ui import match_info as mview
+from core.ui.paginator import send_pages
+
+logger = logging.getLogger(__name__)
+P = config.prefix
+ROLE_WORDS = {"bat": "bat", "batting": "bat", "batter": "bat", "b": "bat",
+              "bowl": "bowl", "bowling": "bowl", "bowler": "bowl", "w": "bowl"}
+
+
+def live(bot: commands.Bot):
+
+    def match_here(ctx, finished_ok: bool = True):
+        mi = ctx.bot.active_matches.get(ctx.channel.id)
+        if mi is None and finished_ok:
+            mi = getattr(ctx.bot, "recent_matches", {}).get(ctx.channel.id)
+        return mi
+
+    async def need_started(ctx, finished_ok: bool = True):
+        mi = match_here(ctx, finished_ok)
+        if mi is None or not mi.game_started or mi.game is None:
+            await ctx.send("There is no match in play in this channel.")
+            return None
+        return mi
+
+    async def player_and_role(ctx, mi, args) -> tuple:
+        """(player, role|None) from free-form args: a mention/name and optionally bat|bowl."""
+        role = None
+        rest = []
+        for a in args:
+            if str(a).lower() in ROLE_WORDS:
+                role = ROLE_WORDS[str(a).lower()]
+            else:
+                rest.append(a)
+        who = rest[0] if len(rest) == 1 and hasattr(rest[0], "id") else " ".join(str(r) for r in rest).strip()
+        if not who:
+            return ctx.author, role
+        player = await resolve_person(mi, ctx.guild, who)
+        return player, role
+
+    # ─────────────────────────────────────────────────────────── next player
+    @bot.command(name="nextplayer", aliases=["np", "sendnext", "nextbat", "nextbowl"],
+                 help="Captain: choose who bats next (your batting side) or bowls the next over (your bowling side). np @player")
+    @commands.guild_only()
+    async def next_player(ctx: commands.Context, *args):
+        who = args[0] if len(args) == 1 and hasattr(args[0], "id") else (" ".join(str(a) for a in args).strip() or None)
+        mi = match_here(ctx, finished_ok=False)
+        if mi is None or not mi.game_started or mi.game is None:
+            await ctx.send("There is no match in play in this channel.")
+            return
+        if who is None:
+            await ctx.send(f"Usage: `{P}np @player` — the batting captain picks the next batter, the bowling captain "
+                           f"the bowler for the next over. If a batter is out and nobody was chosen, I ask the captain "
+                           f"and then send the next player in the list.")
+            return
+        if mi.phase != "innings":
+            await ctx.send("Wait for the next innings to start, then choose.")
+            return
+        player = await resolve_person(mi, ctx.guild, who)
+        side = mi.side_of(player) if player is not None else None
+        if side is None:
+            await ctx.send("That player isn't in this match.")
+            return
+        if not await can_set_next(ctx.bot, mi, ctx.author, side):
+            await ctx.send(f"Only **{mi.team_name(side)}**'s captain (or the bot owner) can choose who goes next.")
+            return
+        game = mi.game
+        if side == mi.batting_turn:
+            if player == mi.curr_batsman:
+                await ctx.send(f"**{player.name}** is already batting.")
+                return
+            eligible = game.get_eligible_batsmen()
+            if player.id not in eligible:
+                r = game.row(player) or {}
+                why = "is out" if r.get("is_out") else "has retired and can't bat again" if r.get("retired") else "can't bat now"
+                await ctx.send(f"**{player.name}** {why} in this innings.")
+                return
+            view = mi.pending_views.get("batsman")
+            if view is not None and view.chosen is None and not view.is_finished():
+                await view.apply_choice(player.id, auto=False)
+            else:
+                mi.nxt_batsman = player
+            back = " (back from an AFK retirement)" if (game.row(player) or {}).get("retired") == "afk" else ""
+            await ctx.send(f"{theme.BAT} **{player.name}** will bat next{back}.")
+        else:
+            if player == mi.curr_bowler:
+                await ctx.send(f"**{player.name}** is bowling this over — a bowler can't bowl two overs in a row.")
+                return
+            if player in mi.afk_players:
+                await ctx.send(f"**{player.name}** was taken off for being AFK and can't bowl again this innings.")
+                return
+            if not game.can_bowl(player):
+                await ctx.send(f"**{player.name}** can't bowl in this match (reps don't bowl).")
+                return
+            view = mi.pending_views.get("bowler")
+            if view is not None and view.chosen is None and not view.is_finished():
+                await view.apply_choice(player.id, auto=False)
+            else:
+                mi.nxt_bowler = player
+            await ctx.send(f"{theme.BALL} **{player.name}** will bowl the next over.")
+        game.persist(force=True)
+
+    # ─────────────────────────────────────────────────────────── per-player match stats
+    @bot.command(name="mstats", aliases=["ms", "matchstats", "pstats", "playerstats"],
+                 help="A player's figures in this match (and in the tournament for tournament matches). mstats [@player]")
+    @commands.guild_only()
+    async def match_stats(ctx: commands.Context, *args):
+        who = args[0] if len(args) == 1 and hasattr(args[0], "id") else (" ".join(str(a) for a in args).strip() or None)
+        mi = await need_started(ctx)
+        if mi is None:
+            return
+        player = ctx.author if not who else await resolve_person(mi, ctx.guild, who)
+        if player is None or mi.side_of_any(player) is None:
+            await ctx.send("That player isn't in this match.")
+            return
+        tour_row, tour_name = None, None
+        info = getattr(mi, "tournament", None)
+        mgr = getattr(ctx.bot, "tournaments", None)
+        if info and mgr is not None:
+            t = await tstore.get(ctx.bot.db, info["id"])
+            if t is not None:
+                tour_name = t["name"]
+                tour_row = next((r for r in await mgr.player_table(t) if r["userid"] == str(player.id)), None)
+        await ctx.send(embed=mview.mstats_embed(mi, player, tour_row, tour_name))
+
+    # ─────────────────────────────────────────────────────────── timeline / previous overs
+    @bot.command(name="timeline", aliases=["tl", "actions"],
+                 help="A player's last 12 actions in this match (batting or bowling). timeline [@player] [bat|bowl]")
+    @commands.guild_only()
+    async def timeline(ctx: commands.Context, *args):
+        mi = await need_started(ctx)
+        if mi is None:
+            return
+        player, role = await player_and_role(ctx, mi, args)
+        if player is None or mi.side_of_any(player) is None:
+            await ctx.send("That player isn't in this match.")
+            return
+        await ctx.send(embed=mview.timeline_embed(mi, player, role or mview.default_role(mi, player)))
+
+    @bot.command(name="prevovers", aliases=["po", "previousovers", "overlog"],
+                 help="A player's previous overs in this match, ball by ball. po [@player] [bat|bowl]")
+    @commands.guild_only()
+    async def prev_overs(ctx: commands.Context, *args):
+        mi = await need_started(ctx)
+        if mi is None:
+            return
+        player, role = await player_and_role(ctx, mi, args)
+        if player is None or mi.side_of_any(player) is None:
+            await ctx.send("That player isn't in this match.")
+            return
+        await send_pages(ctx, mview.prev_overs_pages(mi, player, role or mview.default_role(mi, player)))
+
+    # ─────────────────────────────────────────────────────────── head to head
+    @bot.command(name="h2h", aliases=["headtohead", "vs"],
+                 help="Batter v bowler in this match: h2h @batter @bowler")
+    @commands.guild_only()
+    async def head_to_head(ctx: commands.Context, batter: str = None, bowler: str = None):
+        mi = await need_started(ctx)
+        if mi is None:
+            return
+        if batter is None or bowler is None:
+            await ctx.send(f"Usage: `{P}h2h @batter @bowler`")
+            return
+        a = await resolve_person(mi, ctx.guild, batter)
+        b = await resolve_person(mi, ctx.guild, bowler)
+        if a is None or b is None or mi.side_of_any(a) is None or mi.side_of_any(b) is None:
+            await ctx.send("Both players must be in this match.")
+            return
+        if mi.side_of_any(a) == mi.side_of_any(b):
+            await ctx.send("Pick a batter and a bowler from opposite teams.")
+            return
+        await ctx.send(embed=mview.h2h_embed(mi, a, b))
+
+    # ─────────────────────────────────────────────────────────── commentary
+    @bot.command(name="commentary", aliases=["comm", "cm"], help="The last balls of commentary. comm [count]")
+    @commands.guild_only()
+    async def commentary(ctx: commands.Context, count: int = 15):
+        mi = await need_started(ctx)
+        if mi is None:
+            return
+        count = max(1, min(count, 30))
+        items = list(mi.commentary)[-count:]
+        if not items:
+            await ctx.send("No commentary yet.")
+            return
+        lines = [f"`{c.get('i', '?')}• {c.get('o', '?')}` {c.get('t', '')}" for c in reversed(items)]
+        e = theme.embed(f"🎙️ Commentary — {mi.team_name('A')} v {mi.team_name('B')}",
+                        theme.truncate("\n".join(lines), 4000), theme.BLUE, footer="newest first • innings• over.ball")
+        await ctx.send(embed=e)
+
+    # ─────────────────────────────────────────────────────────── squads / required
+    @bot.command(name="squads", aliases=["xi", "lineups"], help="Both XIs: who has batted, who is yet to bat, bowling figures.")
+    @commands.guild_only()
+    async def squads(ctx: commands.Context):
+        mi = await need_started(ctx)
+        if mi is None:
+            return
+        await ctx.send(embed=mview.squads_detail_embed(mi))
+
+    @bot.command(name="required", aliases=["req", "need", "situation"],
+                 help="Runs needed, wickets left, overs left today and in the match.")
+    @commands.guild_only()
+    async def required(ctx: commands.Context):
+        mi = await need_started(ctx)
+        if mi is None:
+            return
+        await ctx.send(embed=mview.required_embed(mi))
