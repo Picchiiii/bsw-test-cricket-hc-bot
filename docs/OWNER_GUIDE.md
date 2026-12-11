@@ -172,7 +172,7 @@ their own match with `+settings`, and tournaments have their own copies (`docs/T
 | `next_player_timeout` | `20` | Seconds the batting captain has to pick the next batter after a wicket (if nobody was chosen with `+np`); then the next player in the list goes in |
 | `resume_confirm_seconds` | `120` | Time both captains have to confirm a `+resume` / next day before the request expires |
 | `sub_confirm_seconds` | `60` | Time to answer the Yes/No check on `+sub` |
-| `afk_max_strikes` | `3` | Missed balls (in total per innings) before an AFK batter retires / an AFK bowler is replaced; the second time it's out (AFK) / banned from bowling for the innings |
+| `afk_max_strikes` | `3` | Missed balls (in total per innings) before an AFK batter retires / an AFK bowler is replaced; the second time it's out (AFK), never the bowler's wicket / banned from bowling for the innings |
 | `squad_check_seconds` | `60` | When play resumes (next day / after a pause) the bot shows both squads for this long so captains can `+sub` absent players; **Start play** or `+resume` starts sooner. 0 = off |
 | `subs_during_match` | `true` | Allow `+sub` after the start (always allowed in the lobby) |
 | `max_subs_per_team` | `0` | Most substitutions per team per match (0 = no limit) |

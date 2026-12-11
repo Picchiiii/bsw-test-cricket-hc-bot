@@ -8,7 +8,6 @@ from core.init import create_bot, load_commands
 
 from core.backend.telemetry import setup_logging
 
-# terminal output (chatty libraries like httpx are muted: see [logging] in config.toml) + owner-console buffer
 setup_logging()
 
 

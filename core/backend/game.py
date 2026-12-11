@@ -1609,8 +1609,9 @@ class Game:
         balls = mi.overs * 6 + mi.balls_this_over
         return f"{mi.score}/{mi.wickets} at {theme.overs_str(balls)}|{mi.curr_batsman.name}"
 
-    async def _after_wicket(self, title: str, description: str, extra_bowler_line: bool = True):
-        """Shared wicket announcement + next batter promotion."""
+    async def _after_wicket(self, title: str, description: str, extra_bowler_line: bool = True, afk: bool = False):
+        """Shared wicket announcement + next batter promotion. afk=True: an AFK out, which has nothing to do with
+        the bowler, so the bowler's pick and figures are left out and the bowler gets no "is Out" DM."""
         mi = self.mi
         out_player = mi.curr_batsman
         bat_row = self.row(out_player) or {}
@@ -1621,8 +1622,9 @@ class Game:
         link_view = ChannelLinkView(mi)
         out_e = discord.Embed(
             title="You are Out! 🔴",
-            description=(f"{description}\nBowler's Last Action: **{mi.current_bowler_stats['last_action']}**\n"
-                         f"Score: **{bat_row.get('runs', 0)} ({bat_row.get('balls', 0)})**"),
+            description=(f"{description}\n"
+                         + ("" if afk else f"Bowler's Last Action: **{mi.current_bowler_stats['last_action']}**\n")
+                         + f"Score: **{bat_row.get('runs', 0)} ({bat_row.get('balls', 0)})**"),
             color=theme.RED)
         await self.safe_dm(out_player, embed=out_e, view=link_view)
 
@@ -1635,13 +1637,15 @@ class Game:
             bowl_text += "\n\nThat's the end of the innings!"
         elif next_name:
             bowl_text += f"\n\nNext batsman is **{next_name}**"
-        await self.safe_dm(mi.curr_bowler, embed=discord.Embed(description=bowl_text, color=theme.GREEN))
+        if not afk:
+            await self.safe_dm(mi.curr_bowler, embed=discord.Embed(description=bowl_text, color=theme.GREEN))
 
         embed = discord.Embed(title=title, description=description, color=theme.RED)
         embed.add_field(name=f"{out_player.name}", value=f"╰`{bat_row.get('runs', 0)} ({bat_row.get('balls', 0)})`", inline=True)
-        embed.add_field(name=f"{mi.curr_bowler.name}",
-                        value=f"╰`{bowl_row.get('wickets', 0)} - {bowl_row.get('runs_given', 0)} ({theme.overs_str(bowl_row.get('balls_given', 0))})`",
-                        inline=True)
+        if not afk:
+            embed.add_field(name=f"{mi.curr_bowler.name}",
+                            value=f"╰`{bowl_row.get('wickets', 0)} - {bowl_row.get('runs_given', 0)} ({theme.overs_str(bowl_row.get('balls_given', 0))})`",
+                            inline=True)
         balls = mi.overs * 6 + mi.balls_this_over
         embed.add_field(name="Score", value=f"{mi.score}/{mi.wickets} ({theme.overs_str(balls)})", inline=False)
         if all_out:
@@ -1709,8 +1713,12 @@ class Game:
             await self.send(embed=theme.embed("🎩 HAT-TRICK!", f"**{mi.curr_bowler.name}** takes three in three!", theme.GOLD))
 
     async def handle_four_ball_dismissal(self, bowler_response, method: str = "four_zeros"):
+        """Out without a bowler's wicket: the fifth dot ball in an over, or (method="afk_timeout") a batter who
+        reaches the AFK limit for the second time. An AFK out is never credited to the bowler: no wicket, no
+        "dismissed by", no W in the bowler's over. It still counts as a wicket for the batting side's innings."""
         mi = self.mi
-        if method != "afk_timeout":           # an AFK dismissal was already logged as the missed ball
+        afk = method == "afk_timeout"
+        if not afk:                           # an AFK dismissal was already logged as the missed ball
             mi.log_ball(0, bowler_response, "W")
         mi.wickets += 1
         mi.balls_this_over += 1
@@ -1719,7 +1727,7 @@ class Game:
         mi.current_batter_stats["balls"] += 1
         mi.current_bowler_stats["balls_given"] += 1
         # NOTE (B6): no bowler-wickets increment here -- this was never a clash
-        mi.current_bowler_stats["over_timeline"].append("W")
+        mi.current_bowler_stats["over_timeline"].append("AFK" if afk else "W")
         mi.current_batter_stats["over_timeline"].append("0")
         mi.current_bowler_stats["last_action"] = bowler_response
         mi.current_batter_stats["last_action"] = 0
@@ -1728,7 +1736,7 @@ class Game:
         bat_row["balls"] += 1
         bat_row["is_out"] = True
         bat_row["dismissal"] = method
-        bat_row["dismissed_by"] = mi.curr_bowler.name
+        bat_row["dismissed_by"] = None if afk else mi.curr_bowler.name
         bat_row["timeline"].append("W")
         bat_row["duck"] = bat_row["runs"] == 0
         bowl_row["balls_given"] += 1
@@ -1736,22 +1744,22 @@ class Game:
         mi.fow.append(self._fow_entry())
         self.add_timeline_entry("W")
 
-        if method == "afk_timeout":
+        if afk:
             title = "Batter is Out — AFK!"
-            desc = (f"**{mi.curr_batsman.name}** reached the AFK limit for the second time and has been given out "
-                    f"— the wicket goes to **{mi.team_name(mi.bowling_turn)}**.")
-            self._commentary(f"{mi.curr_batsman.name} is out — AFK.")
+            desc = (f"**{mi.curr_batsman.name}** reached the AFK limit for the second time and is **out AFK**. "
+                    f"It isn't a wicket for the bowler.")
+            self._commentary(f"{mi.curr_batsman.name} is out — AFK (not a bowler's wicket).")
         else:
             title = "Batter is Out by Four 0s!"
             desc = f"**{mi.curr_batsman.name}** is out! They played more than Four 0s in this over."
             self._commentary(f"{mi.curr_bowler.name} to {mi.curr_batsman.name}: OUT! A fifth dot ball in the over.")
-        await self._after_wicket(title, desc)
+        await self._after_wicket(title, desc, afk=afk)
 
     async def handle_afk(self, afk_players):
         """AFK handling. Misses are counted in total for the innings — they don't have to be in a row.
 
         Batter reaching the limit: 1st time retires (not out) and the next batter comes in — the captain can send
-        them back later; 2nd time they are out AFK (a wicket for the bowling side).
+        them back later; 2nd time they are out AFK (it ends their innings, but it is never the bowler's wicket).
         Bowler reaching the limit: 1st time replaced for the rest of the over; 2nd time replaced and barred from
         bowling for the rest of the innings."""
         mi = self.mi

@@ -24,7 +24,7 @@ selection_timeout = 30
 decision_timeout = 120
 # AFK limit: missed balls (in total, NOT in a row) in one innings before AFK action.
 #   Batter, 1st time: retires (not out) and the next batter comes in; the captain can send them back later.
-#   Batter, 2nd time: out AFK — it counts as a wicket for the bowling side.
+#   Batter, 2nd time: out AFK — never credited to the bowler.
 #   Bowler, 1st time: replaced for the rest of the over (may bowl again later).
 #   Bowler, 2nd time: replaced and can't bowl again in that innings.
 afk_max_strikes = 3

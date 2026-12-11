@@ -194,7 +194,7 @@ doc.bullets([
   "All out: `last_man_bats` decides whether the last batter bats alone or the innings ends with one batter left (code default false; the shipped config.toml sets true).",
 ]);
 doc.h2("AFK");
-doc.p("`afk_strikes` counts missed balls **in total** per innings (reset only in `begin_innings_state`). At `afk_max_strikes`: a batter is first retired (not out, `retired=\"afk\"`, can come back via `+np`), then out AFK (a wicket for the side, not a bowler); a bowler is first replaced for the over (`replace_afk_bowler(ban=False)`), then banned for the innings (`ban=True`). Closed DMs are announced in the channel and count as misses.");
+doc.p("`afk_strikes` counts missed balls **in total** per innings (reset only in `begin_innings_state`). At `afk_max_strikes`: a batter is first retired (not out, `retired=\"afk\"`, can come back via `+np`), then out AFK on the 2nd violation (`handle_four_ball_dismissal(method=\"afk_timeout\")`: never the bowler's wicket, no `dismissed_by`, no W in the bowler's over, no bowler DM or figures on the wicket card); a bowler is first replaced for the over (`replace_afk_bowler(ban=False)`), then banned for the innings (`ban=True`). Closed DMs are announced in the channel and count as misses.");
 doc.h2("Captains' choices");
 doc.p("`promote_next_batsman()` uses, in order: a `+np` choice (`mi.nxt_batsman`), the captain's menu for `next_player_timeout` seconds, then the first eligible batter in team order. `get_eligible_batsmen()` lists fresh batters first, then AFK-retired ones. `send_next_bowler()` falls back to `bowler_rotation()`; nobody bowls two overs in a row.");
 doc.h2("Pause, resume, stumps and squads");

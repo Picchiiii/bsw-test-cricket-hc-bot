@@ -117,8 +117,8 @@ the full batting and bowling card of every innings so far — easy to save or sh
   starts again at 0 in every innings.
 * **Batter, 3 misses** (`afk_max_strikes`): **retired (AFK)**, not out — the next player comes in. The
   batting captain can send them back later with `+np @player`.
-  **3 misses again** after coming back: **out (AFK)**. The wicket counts for the bowling side (it is not
-  credited to a bowler).
+  **3 misses again** after coming back: **out (AFK)**. It is **not the bowler's wicket**: nothing goes into the
+  bowler's figures, and the scorecard just says "AFK".
 * **Bowler, 3 misses:** someone else finishes the over; they can bowl again in a later over.
   **3 misses again:** they are taken off and **can't bowl again this innings**.
 * If the bot can't DM you, it tells you in the channel — those balls count as misses.

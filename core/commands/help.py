@@ -120,7 +120,7 @@ def _pages():
         "lead on aggregate after the 3rd innings to win by **an innings**; level scores all out = **Tie**.\n\n"
         f"**AFK** — misses are counted **in total** (not in a row) and reset each innings. A batter who reaches "
         f"{g['afk_max_strikes']} is **retired** and the next player comes in; the captain can send them back later "
-        f"(`{p}np`). Reaching {g['afk_max_strikes']} again → **out (AFK)**, the wicket goes to the bowling side. "
+        f"(`{p}np`). Reaching {g['afk_max_strikes']} again → **out (AFK)**. It is never the bowler's wicket. "
         f"A bowler who reaches {g['afk_max_strikes']} is replaced for the rest of the over (they may bowl later); "
         f"the second time they can't bowl again that innings."))
 

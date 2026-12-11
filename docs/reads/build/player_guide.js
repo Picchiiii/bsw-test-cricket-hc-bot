@@ -103,7 +103,7 @@ doc.p("A **Player of the Match** is chosen from runs and wickets, and coins are 
 doc.h2("If you are away (AFK)");
 doc.p("If you don't answer in time, the ball is replayed, and the channel and your next prompt show how many balls you have missed. Misses are counted **in total during an innings**; answering doesn't reset them, but each new innings starts at 0.");
 doc.table(["Who", "3 misses", "3 more misses after that"], [
-  ["Batter", "**Retired (AFK), not out.** The next player comes in. The captain can send them back later with `+np @player`.", "**Out (AFK).** The wicket counts for the bowling side, but not for a bowler."],
+  ["Batter", "**Retired (AFK), not out.** The next player comes in. The captain can send them back later with `+np @player`.", "**Out (AFK).** It is not the bowler's wicket. The scorecard says \"AFK\"."],
   ["Bowler", "Someone else finishes the over. They can bowl again later.", "Taken off: they **can't bowl again this innings**."],
 ], [2, 5, 5]);
 doc.p("If the bot can't DM you, it says so in the channel, and those balls count as misses.");

@@ -22,6 +22,7 @@ The bot's version is in `core/version.py`, and `+botstats` shows it. Each comman
 
 ### Fixes
 
+- **AFK out is never the bowler's wicket.** A batter who reaches the AFK limit a second time is out (AFK), and nothing points at the bowler: the wicket card no longer shows the bowler's figures, the bowler isn't sent an "is Out!" DM, the bowler's over shows "AFK" instead of a W, and the scorecard just says "AFK". The rest of the AFK rule is unchanged.
 - `+link` and `+rerank` are owner commands and are now hidden like the other owner commands.
 - The tournament guide said creating a tournament needs Manage Server; it needs **Administrator**.
 

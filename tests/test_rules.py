@@ -130,6 +130,16 @@ async def test_afk_batter_retires_first_time_then_out_second_time():
     assert "AFK **1/3**" in text and "AFK **2/3**" in text
     assert "batter retires" in text and "given out AFK" in text
     assert [r["name"] for r in card["batting"]].count(victim) == 1, "a returning batter keeps one line on the card"
+    # nothing presents the AFK out as the bowler's: no "dismissed by", no bowler figures on the wicket card,
+    # and the bowler gets no "is Out!" DM for it
+    out_cards = [e for m in ch.messages for e in m.embeds if (e.title or "").startswith("Batter is Out — AFK")]
+    assert len(out_cards) == 1 and "isn't a wicket for the bowler" in out_cards[0].description
+    bowler_names = {p.member.name for p in a + b} - {victim}
+    assert not any(f.name in bowler_names for f in out_cards[0].fields), "no bowler figures on the AFK wicket card"
+    assert rows[victim]["status"] == "AFK" or "AFK" in rows[victim]["status"]
+    for p in a + b:
+        if p.member.name != victim:
+            assert f"**{victim}** is Out!" not in p.member.dm_channel.all_text(), "the bowler isn't told it's their wicket"
     check_card_consistency(card)
     mi.match_abandoned = True
     mi.interrupt.set()
