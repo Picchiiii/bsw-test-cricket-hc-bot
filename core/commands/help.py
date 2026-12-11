@@ -15,7 +15,7 @@ def _pages():
         f"**{config.bot_name}** brings **Test-match hand cricket** to Discord — two teams, up to "
         f"{g['max_players']} players, four innings, multiple days, declarations and the follow-on.\n\n"
         f"**Quick start**\n"
-        f"1. `{p}create` — open a lobby\n"
+        f"1. `{p}create` — open a lobby (`{p}create multi` for **multiplayer**: two batters bat together)\n"
         f"2. Everyone `{p}join` (or press **Join Match**)\n"
         f"3. Host: `{p}so 20` overs/day and `{p}sd 3` days\n"
         f"4. Host or a captain: `{p}toss` → captain picks Heads/Tails → winner picks Bat/Bowl\n"
@@ -26,6 +26,8 @@ def _pages():
 
     pages["lobby"] = ("🏟️", "Lobby & host", (
         f"`{p}create` / `{p}c` — create a match in this channel\n"
+        f"`{p}create multi` — a **multiplayer** match: two batters bat together (see **Multiplayer**)\n"
+        f"`{p}mode [classic|multi]` — show the modes; the host switches the lobby's mode\n"
         f"`{p}join` / `{p}j` — join (`{p}join rep` = join as a representative **(R)**)\n"
         f"`{p}join sub A|B` — sit on a team's bench as a substitute\n"
         f"`{p}leave` / `{p}l` — leave before the start\n"
@@ -79,11 +81,28 @@ def _pages():
         f"`{p}comm [count]` — recent commentary\n"
         f"`{p}squads` / `{p}xi` — both XIs: batted, yet to bat, bowling figures\n"
         f"`{p}required` / `{p}req` — runs needed, wickets left, overs left today and in the match\n"
+        f"`{p}strike` / `{p}crease` — who is batting (and on strike), who is bowling, dots this over\n"
+        f"`{p}partnership [innings]` / `{p}pship` — multiplayer: this innings' partnerships\n"
         f"`{p}np @player` — captain picks who goes next\n"
         f"`{p}analysis [@player] [bat|bowl] [match]` / `{p}an` — the numbers they pick, their patterns and tips "
         f"(saved matches, or `match` for this one)\n"
         "**Bat** / **Bowl** buttons on the live scoreboard: the last 6 inputs of the batter or bowler in now\n\n"
         "Ball DMs show the score, the situation (lead/target), this over and your AFK count."))
+
+    pages["multi"] = ("👥", "Multiplayer", (
+        f"`{p}create multi` (or `{p}mode multi` in a lobby) — **two batters bat together**. Every other rule is the "
+        f"classic one.\n\n"
+        "• The batting captain picks **two openers**: the first is on strike, the second waits at the other end\n"
+        "• Only the batter **on strike** gets the ball DM. **Odd runs** (1, 3, 5) swap the strike, and so does the "
+        "**end of every over**\n"
+        "• The batter at the other end gets a DM after every ball: what happened and whether they face next\n"
+        "• When a batter is out, the new batter comes in **on strike**\n"
+        "• Dots: each batter has their own count for the over (a 5th dot is out)\n"
+        f"• Last batter: `{p}settings last_man_bats 0` (default here) ends the innings when one batter is left; "
+        f"`1` lets them bat on alone\n"
+        "• Each team needs at least **2 players**\n\n"
+        f"`{p}strike` — who's on strike • `{p}partnership` — partnerships • `{p}userstats multi` and "
+        f"`{p}lb runs multi` — multiplayer-only stats"))
 
     pages["squad"] = ("🎗️", "Reps, subs & bots", (
         "**Representatives (R)**\n"
@@ -168,12 +187,12 @@ def _pages():
         f"`{p}trank [batting|bowling|allrounder]` — the tournament rankings, from every tournament match in history, "
         f"all tournaments combined\n"
         f"`{p}myrank [@user]` — a player's rankings in both tables, best rating and movement\n"
-        f"`{p}compare @a [@b] [overall|friendly|tournament]` — two players side by side\n"
+        f"`{p}compare @a [@b] [overall|friendly|tournament|classic|multi]` — two players side by side\n"
         f"`{p}matchlog [@user]` / `{p}ml` — recent matches\n"
         f"`{p}analysis [@player] [bat|bowl] [match]` / `{p}an` — which numbers you pick, what happens on each, the "
         f"patterns an opponent could read, and tips\n"
         f"`{p}leaderboard <runs|wickets|coins|wins|matches|average|highest|hattricks|sixes|potm> [server]` "
-        f"/ `{p}lb` — the overall leaderboard, from every match\n"
+        f"/ `{p}lb` — the overall leaderboard, from every match. Add `classic` or `multi` for one mode\n"
         f"`{p}tlb <runs|wickets|wins|…> [server]` — the tournament leaderboard, from every tournament match, all "
         f"tournaments combined\n"
         f"`{p}setdesc <text>` — profile description\n"

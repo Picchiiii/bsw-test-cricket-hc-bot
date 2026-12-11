@@ -4,6 +4,7 @@ import logging
 
 from core.backend.access import GuildNotAllowed
 from core.backend.moderation import UserBlacklisted
+from core.backend.packs import CommandDisabled
 from core.config import config
 from core.ui import theme
 
@@ -40,6 +41,13 @@ def error_handler(bot: commands.Bot):
             if mod is not None and mod.should_tell(ctx.author.id):
                 try:
                     await ctx.send(f"🚫 {ctx.author.mention}, you have been blocked from using **{config.bot_name}**.")
+                except discord.HTTPException:
+                    pass
+        elif isinstance(error, CommandDisabled):
+            packs = getattr(ctx.bot, "packs", None)
+            if packs is None or packs.should_tell(ctx.author.id, getattr(ctx.command, "name", "")):
+                try:
+                    await ctx.send(error.text)
                 except discord.HTTPException:
                     pass
         elif isinstance(error, commands.NotOwner):

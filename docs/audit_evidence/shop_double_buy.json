@@ -1,0 +1,7 @@
+{
+  "item": "rookie",
+  "price": 500,
+  "coins_before": 100000,
+  "coins_after": 99000,
+  "inventory": "[\"rookie\"]"
+}

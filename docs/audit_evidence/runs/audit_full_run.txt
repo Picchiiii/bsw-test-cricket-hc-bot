@@ -1,0 +1,953 @@
+........FF.FFF.FFF.FFFF.FF.F...........                                  [100%]
+================================== FAILURES ===================================
+___________________ test_double_start_race_creates_one_game ___________________
+
+    @run_long(120)
+    async def test_double_start_race_creates_one_game():
+        """Host presses the lobby Start button and types +start at the same moment (two concurrent run_start calls)."""
+        from core.commands.match import run_start
+        w = World()
+        await w.setup()
+        ch = w.channel()
+        a = make_players(w, ["H", "A1"], strategy=random_strategy)
+        b = make_players(w, ["B0", "B1"], strategy=random_strategy)
+        host = a[0].member
+        await w.cmd("create", host, ch)
+        mi = w.bot.active_matches[ch.id]
+        for p in (b[0], a[1], b[1]):
+            await w.cmd("join", p, ch)
+        await w.cmd("so", host, ch, 10)
+        await w.cmd("sd", host, ch, 1)
+        mi.match_settings["overs"] = 1
+        await w.cmd("toss", host, ch)
+        toss = ch.messages[-1]
+        await w.click(toss, toss.view.allowed_user, "Heads")
+        await asyncio.sleep(0.01)
+        bb = ch.messages[-1]
+        await w.click(bb, bb.view.allowed_user, "Bat")
+    
+        games = []
+        from core.backend import game as game_mod
+        orig_init = game_mod.Game.__init__
+        def spy(self, *a, **kw):
+            orig_init(self, *a, **kw)
+            games.append(self)
+        game_mod.Game.__init__ = spy
+        try:
+            r1, r2 = await asyncio.gather(run_start(w.bot, mi, ch, host), run_start(w.bot, mi, ch, host))
+        finally:
+            game_mod.Game.__init__ = orig_init
+        starts = sum("Starting match!" in m.text() for m in ch.messages)
+        running = mi.task.get_coro().cr_frame.f_locals.get("self") if mi.task and mi.task.get_coro().cr_frame else None
+        save_evidence("double_start_race", {"run_start_results": [r1, r2], "starting_messages": starts,
+                                            "game_objects_created": len(games),
+                                            "mi_game_is_the_running_game": running is mi.game})
+>       assert starts == 1 and len(games) == 1, (r1, r2, starts, len(games))
+E       AssertionError: (None, None, 2, 2)
+E       assert (2 == 1)
+
+audit\test_audit_concurrency.py:261: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+________ test_double_start_consequence_live_scorecard_and_saved_state _________
+
+    @run_long(120)
+    async def test_double_start_consequence_live_scorecard_and_saved_state():
+        """After a double start: does the live website card / saved resume state still add up to the real score?"""
+        from core.commands.match import run_start
+        from core.backend.persistence import build_public
+        from harness import never_out
+        w = World()
+        await w.setup()
+        ch = w.channel()
+        a = make_players(w, ["H", "A1"], strategy=never_out)
+        b = make_players(w, ["B0", "B1"], strategy=never_out)
+        host = a[0].member
+        await w.cmd("create", host, ch)
+        mi = w.bot.active_matches[ch.id]
+        for p in (b[0], a[1], b[1]):
+            await w.cmd("join", p, ch)
+        await w.cmd("so", host, ch, 10)
+        await w.cmd("sd", host, ch, 1)
+        await w.cmd("toss", host, ch)
+        toss = ch.messages[-1]
+        await w.click(toss, toss.view.allowed_user, "Heads")
+        await asyncio.sleep(0.01)
+        bb = ch.messages[-1]
+        await w.click(bb, bb.view.allowed_user, "Bat")
+        await asyncio.gather(run_start(w.bot, mi, ch, host), run_start(w.bot, mi, ch, host))
+        await wait_until(lambda: mi.overs >= 1, timeout=30)
+        live = build_public(mi)["innings"][-1]
+        bat_sum = sum(r["runs"] for r in live["batting"])
+        state = mi.to_state(mi.game.teams)
+        saved_runs = sum(r["runs"] for r in state["teams"][mi.batting_turn].values())
+        save_evidence("double_start_consequence", {"real_score": mi.score, "website_live_card_runs": live["runs"],
+                                                   "website_batting_rows_sum": bat_sum,
+                                                   "saved_state_batter_runs_sum": saved_runs})
+        mi.match_abandoned = True
+        mi.interrupt.set()
+>       assert bat_sum + live["extras"] == mi.score, "live website card does not add up after a double start"
+E       AssertionError: live website card does not add up after a double start
+E       assert (0 + 0) == 12
+E        +  where 12 = <core.backend.instance.MatchInstance object at 0x000001C7EC2FE5A0>.score
+
+audit\test_audit_concurrency.py:300: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+________________ test_simultaneous_toss_requests_give_one_toss ________________
+
+    @run_long(120)
+    async def test_simultaneous_toss_requests_give_one_toss():
+        """Both captains press Toss at once (button + command)."""
+        from core.commands.match import run_toss
+        w = World()
+        await w.setup()
+        ch = w.channel()
+        a = make_players(w, ["H", "A1"])
+        b = make_players(w, ["B0", "B1"])
+        await w.cmd("create", a[0], ch)
+        for p in (b[0], a[1], b[1]):
+            await w.cmd("join", p, ch)
+        mi = w.bot.active_matches[ch.id]
+        await asyncio.gather(run_toss(mi, ch, mi.teamA_captain), run_toss(mi, ch, mi.teamB_captain))
+        prompts = [m for m in ch.messages if "Toss time" in m.text()]
+        save_evidence("simultaneous_toss", {"toss_prompts": len(prompts)})
+>       assert len(prompts) == 1, f"{len(prompts)} toss prompts are open at once"
+E       AssertionError: 2 toss prompts are open at once
+E       assert 2 == 1
+E        +  where 2 = len([<discord.Message object at 0x000001C7EB9C8BC0>, <discord.Message object at 0x000001C7E9670F50>])
+
+audit\test_audit_concurrency.py:334: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+______________ test_sustained_load_memory_and_bookkeeping_growth ______________
+
+    @run_long(600)
+    async def test_sustained_load_memory_and_bookkeeping_growth():
+        """Four waves of 25 matches on one bot. Memory and per-match bookkeeping should return to a baseline."""
+        random.seed(5)
+        w = World()
+        await w.setup()
+        waves = []
+        meter = Meter()
+        meter.start()
+        import gc
+        for wave in range(4):
+            matches = await start_matches(w, 25, size=2, overs=2, seed=wave)
+            await asyncio.gather(*(w.finish(mi, timeout=300) for mi, *_ in matches))
+            await asyncio.sleep(1.0)      # let views time out (decision_timeout etc. are < 1 s in the test config)
+            gc.collect()
+            st = w.bot.store
+            waves.append({"wave": wave + 1, "matches_finished_total": (wave + 1) * 25,
+                          "rss_mb": round(meter.proc.memory_info().rss / 2**20, 1) if meter.proc else None,
+                          "asyncio_tasks": len(asyncio.all_tasks()),
+                          "store._version": len(st._version), "store._written": len(st._written),
+                          "store._finished": len(st._finished), "store._tasks": len(st._tasks),
+                          "bot.recent_matches": len(w.bot.recent_matches)})
+        m = meter.stop()
+        save_evidence("sustained_load", {"waves": waves, "resources": m})
+        # bookkeeping that grows by one entry per finished match, forever, is a slow leak in a long-running bot
+>       assert waves[-1]["store._version"] < 100, waves[-1]
+E       AssertionError: {'wave': 4, 'matches_finished_total': 100, 'rss_mb': 128.1, 'asyncio_tasks': 185, ...}
+E       assert 100 < 100
+
+audit\test_audit_concurrency.py:362: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+____ test_match_channel_deleted_during_downtime_leaves_no_ghost_live_match ____
+
+    @run
+    async def test_match_channel_deleted_during_downtime_leaves_no_ghost_live_match():
+        from test_persistence import _second_world
+        path = os.path.join(tempfile.mkdtemp(), "bsw.sqlite3")
+        w = World(db=SQLiteDB(path))
+        await w.setup()
+        ch = w.channel()
+        a = make_players(w, ["A0", "A1"], strategy=never_out)
+        b = make_players(w, ["B0", "B1"], strategy=never_out)
+        mi = await w.setup_match(ch, a, b, overs=10, days=2)
+        await wait_until(lambda: mi.overs >= 1, timeout=20)
+        await w.bot.store.flush(mi)
+        await crash(mi)
+        w2 = _second_world(w, path)
+        del w2.bot.channels[ch.id]                 # the channel was deleted while the bot was offline
+        await w2.setup()
+        n = await restore_matches(w2.bot)
+        row = await w2.db.fetchone("SELECT status FROM matches WHERE match_id = ?", [mi.match_id])
+        ongoing = await w2.db.fetch("SELECT channel_id FROM ongoing_matches")
+        save_evidence("ghost_live_match", {"restored": n, "matches_row_status": row and row["status"],
+                                           "ongoing_rows_left": len(ongoing)})
+        assert n == 0 and not ongoing
+>       assert row["status"] != "live", "the website keeps showing a live match that can never continue"
+E       AssertionError: the website keeps showing a live match that can never continue
+E       assert 'live' != 'live'
+
+audit\test_audit_edge_cases.py:46: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.backend.persistence:persistence.py:326 dropping saved match for missing channel 10000000000060503
+___________________ test_bot_removed_from_server_mid_match ____________________
+
+    @run
+    async def test_bot_removed_from_server_mid_match():
+        """on_guild_remove during play: what happens to the running match and its website row?"""
+        w = World()
+        await w.setup()
+        ch = w.channel()
+        a = make_players(w, ["A0", "A1"], strategy=never_out)
+        b = make_players(w, ["B0", "B1"], strategy=never_out)
+        mi = await w.setup_match(ch, a, b, overs=10, days=2)
+        await wait_until(lambda: mi.overs >= 1, timeout=20)
+        w.bot.guilds.remove(w.guild)
+        await w.bot.fire("on_guild_remove", w.guild)
+        await asyncio.sleep(0.5)
+        still_active = ch.id in w.bot.active_matches and not mi.match_abandoned
+        save_evidence("bot_removed_mid_match", {"match_still_running": still_active, "phase": mi.phase})
+        mi.match_abandoned = True
+        mi.interrupt.set()
+>       assert not still_active, "the match keeps running (DMing players) after the bot was removed from the server"
+E       AssertionError: the match keeps running (DMing players) after the bot was removed from the server
+E       assert not True
+
+audit\test_audit_edge_cases.py:104: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.backend.telemetry:telemetry.py:524 left server Test Guild (10000000000061284), 4 members — now in 0 servers
+____________ test_team_names_are_stored_with_markdown_backslashes _____________
+
+    @run
+    async def test_team_names_are_stored_with_markdown_backslashes():
+        """+ctn stores discord.utils.escape_markdown(name): the website, image and match sheet show the backslashes."""
+        w = World()
+        await w.setup()
+        ch = w.channel()
+        host = make_players(w, ["Host"])[0]
+        await w.cmd("create", host, ch)
+        await w.cmd("ctn", host, ch, "A", new_name="Mumbai_Indians")
+        mi = w.bot.active_matches[ch.id]
+        stored = mi.team_settings["Team A name"]
+        save_evidence("team_name_backslash", {"typed": "Mumbai_Indians", "stored": stored})
+>       assert stored == "Mumbai_Indians", f"stored as {stored!r}: shown with a backslash on the website and in images"
+E       AssertionError: stored as 'Mumbai\\_Indians': shown with a backslash on the website and in images
+E       assert 'Mumbai\\_Indians' == 'Mumbai_Indians'
+E         
+E         - Mumbai_Indians
+E         + Mumbai\_Indians
+E         ?       +
+
+audit\test_audit_edge_cases.py:119: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_____________ test_host_can_be_substituted_out_of_their_own_lobby _____________
+
+    @run
+    async def test_host_can_be_substituted_out_of_their_own_lobby():
+        w = World()
+        await w.setup()
+        ch = w.channel()
+        p = make_players(w, ["Host", "B0", "A1", "B1"])
+        await w.cmd("create", p[0], ch)
+        for x in p[1:]:
+            await w.cmd("join", x, ch)
+        mi = w.bot.active_matches[ch.id]
+        newbie = make_players(w, ["Newbie"])[0]
+        await w.cmd("sub", p[0], ch, p[0].member, newbie.member)
+        await asyncio.sleep(0.05)
+        other = w.channel()
+        await w.cmd("create", p[0], other)              # the ex-player host now hosts two lobbies
+        two = sum(1 for m in w.bot.active_matches.values() if m.host == p[0].member)
+        save_evidence("host_subbed_out", {"host_in_players": p[0].member in mi.players, "lobbies_hosted": two})
+>       assert p[0].member in mi.players or mi.host != p[0].member, "the host is no longer a player but keeps host powers"
+E       AssertionError: the host is no longer a player but keeps host powers
+E       assert (<User Host> in [<User Newbie>, <User B0>, <User A1>, <User B1>] or <User Host> != <User Host>)
+E        +  where <User Host> = <harness.Player object at 0x000001C7E9272F60>.member
+E        +  and   [<User Newbie>, <User B0>, <User A1>, <User B1>] = <core.backend.instance.MatchInstance object at 0x000001C7EB1E4710>.players
+E        +  and   <User Host> = <core.backend.instance.MatchInstance object at 0x000001C7EB1E4710>.host
+E        +  and   <User Host> = <harness.Player object at 0x000001C7E9272F60>.member
+
+audit\test_audit_edge_cases.py:139: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_____________ test_double_click_on_lobby_start_button_starts_once _____________
+
+    @run
+    async def test_double_click_on_lobby_start_button_starts_once():
+        from core.backend.views.match_view import JoinMatchView
+        w = World()
+        await w.setup()
+        ch = w.channel()
+        mi, a, b = await lobby_ready(w, ch)
+        mi.match_settings["overs"] = 1
+        await do_toss(w, ch)
+        lobby_msg = next(m for m in ch.messages if isinstance(m.view, JoinMatchView))
+        host = mi.host
+        i1 = discord.Interaction(user=host, channel=ch, client=w.bot, message=lobby_msg)
+        i2 = discord.Interaction(user=host, channel=ch, client=w.bot, message=lobby_msg)
+        btn = lobby_msg.view.find(label="Start")
+        await asyncio.gather(btn.callback(i1), btn.callback(i2))
+        starts = sum("Starting match!" in m.text() for m in ch.messages)
+        save_evidence("double_click_start_button", {"starting_messages": starts})
+        mi.match_abandoned = True
+        mi.interrupt.set()
+>       assert starts == 1, f"double-click on Start started the match {starts} times"
+E       AssertionError: double-click on Start started the match 2 times
+E       assert 2 == 1
+
+audit\test_audit_gameplay_security.py:57: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+____________ test_toss_cannot_be_rerun_by_the_captain_who_lost_it _____________
+
+    @run
+    async def test_toss_cannot_be_rerun_by_the_captain_who_lost_it():
+        w = World()
+        await w.setup()
+        ch = w.channel()
+        mi, a, b = await lobby_ready(w, ch)
+        winner = await do_toss(w, ch, "Bat")
+        loser = mi.teamB_captain if winner == mi.teamA_captain else mi.teamA_captain
+        first = (mi.toss_winner, mi.batting_turn)
+        before = len(ch.messages)
+        await w.cmd("toss", loser, ch)
+        new = "\n".join(m.text() for m in ch.messages[before:])
+        save_evidence("retoss_after_decision", {"reply_to_losing_captain": new[:300],
+                                                "toss_cleared": mi.toss_winner is None})
+>       assert "Toss time" not in new and mi.toss_winner is not None and (mi.toss_winner, mi.batting_turn) == first, \
+            "the captain who lost the toss can wipe it and toss again"
+E       AssertionError: the captain who lost the toss can wipe it and toss again
+E       assert ('Toss time' not in '<@100000000...**Tails**?\n'
+E         
+E         'Toss time' is contained here:
+E           <@10000000000061963>
+E           \U0001fa99 Toss time!
+E           **Team A** captain <@10000000000061963>, call it — **Heads** or **Tails**?)
+
+audit\test_audit_gameplay_security.py:74: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_______________________ test_shop_buy_race_charges_once _______________________
+
+    @run
+    async def test_shop_buy_race_charges_once():
+        """The same player sends `+buy <item>` twice at once (double-press of Enter / two devices)."""
+        from core.economy.shop import ITEMS
+        w = World()
+        await w.setup()
+        ch = w.channel()
+        p = make_players(w, ["Shopper"])[0]
+        await w.cmd("balance", p, ch) if "balance" in w.bot.all_commands else None
+        await w.cmd("daily", p, ch)
+        await w.db.execute("UPDATE profiles SET coins = 100000 WHERE userid = ?", [str(p.member.id)])
+        row = await w.db.fetchone("SELECT coins FROM profiles WHERE userid = ?", [str(p.member.id)])
+        item = min((i for i in ITEMS if i["price"] * 2 <= row["coins"]), key=lambda i: i["price"])
+        start = row["coins"]
+        await asyncio.gather(w.cmd("buy", p, ch, item_name=item["id"]), w.cmd("buy", p, ch, item_name=item["id"]))
+        row = await w.db.fetchone("SELECT coins, inventory FROM profiles WHERE userid = ?", [str(p.member.id)])
+        spent = start - row["coins"]
+        save_evidence("shop_double_buy", {"item": item["id"], "price": item["price"], "coins_before": start,
+                                          "coins_after": row["coins"], "inventory": row["inventory"]})
+>       assert spent == item["price"], f"paid {spent} for one {item['id']} (price {item['price']})"
+E       AssertionError: paid 1000 for one rookie (price 500)
+E       assert 1000 == 500
+
+audit\test_audit_gameplay_security.py:97: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_______________ test_shop_two_different_items_at_once_both_kept _______________
+
+    @run
+    async def test_shop_two_different_items_at_once_both_kept():
+        from core.economy.shop import ITEMS
+        w = World()
+        await w.setup()
+        ch = w.channel()
+        p = make_players(w, ["Shopper2"])[0]
+        await w.cmd("daily", p, ch)
+        row = await w.db.fetchone("SELECT coins FROM profiles WHERE userid = ?", [str(p.member.id)])
+        cheap = sorted(ITEMS, key=lambda i: i["price"])[:2]
+        if sum(i["price"] for i in cheap) > row["coins"]:
+            await w.db.execute("UPDATE profiles SET coins = 100000 WHERE userid = ?", [str(p.member.id)])
+        await asyncio.gather(*(w.cmd("buy", p, ch, item_name=i["id"]) for i in cheap))
+        row = await w.db.fetchone("SELECT inventory FROM profiles WHERE userid = ?", [str(p.member.id)])
+        save_evidence("shop_two_items_at_once", {"bought": [i["id"] for i in cheap], "inventory": row["inventory"]})
+        for i in cheap:
+>           assert i["id"] in row["inventory"], f"paid for {i['id']} but it is not in the inventory"
+E           AssertionError: paid for rookie but it is not in the inventory
+E           assert 'rookie' in '["badge_bat"]'
+
+audit\test_audit_gameplay_security.py:116: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+________ test_unicode_superscript_digit_is_rejected_not_counted_as_afk ________
+
+    @run
+    async def test_unicode_superscript_digit_is_rejected_not_counted_as_afk():
+        """A batter types '²' (str.isdigit() is True, int() fails). It should be refused like '7', not be a missed ball."""
+        w = World()
+        await w.setup()
+        ch = w.channel()
+        a = make_players(w, ["A0", "A1"], strategy=never_out)
+        b = make_players(w, ["B0", "B1"], strategy=never_out)
+        sent = {"done": False}
+    
+        def batter_types_superscript(role, player, mi):
+            if role == "batsman" and not sent["done"]:
+                sent["done"] = True
+                return "²"
+            return never_out(role, player, mi)
+        for p in a + b:
+            p.strategy = batter_types_superscript
+        mi = await w.setup_match(ch, a, b, overs=1, days=1)
+        await wait_until(lambda: sent["done"] and (mi.balls_this_over >= 1 or mi.afk_strikes), timeout=10)
+        await asyncio.sleep(0.05)
+        strikes = dict(mi.afk_strikes)
+        afk_balls = [b for b in mi.ball_log if b[-1] == "A"]
+        save_evidence("superscript_digit_pick", {"afk_strikes": {str(k): v for k, v in strikes.items()},
+                                                 "afk_balls_logged": len(afk_balls)})
+        mi.match_abandoned = True
+        mi.interrupt.set()
+>       assert not afk_balls, "typing '²' was counted as a missed (AFK) ball instead of being refused"
+E       AssertionError: typing '²' was counted as a missed (AFK) ball instead of being refused
+E       assert not [[1, 1, 1, 0, 1, None, ...]]
+
+audit\test_audit_gameplay_security.py:167: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_________ test_early_superscript_digit_reply_does_not_crash_the_match _________
+
+    @run
+    async def test_early_superscript_digit_reply_does_not_crash_the_match():
+        """The bowler answers '²' while the bot is still sending the batter's prompt (the 'early reply' path)."""
+        w = World()
+        await w.setup()
+        ch = w.channel()
+        a = make_players(w, ["A0", "A1"], strategy=never_out)
+        b = make_players(w, ["B0", "B1"], strategy=never_out)
+        mi = await w.setup_match(ch, a, b, overs=1, days=1, bat_first="A")
+        fired = {"n": 0}
+    
+        def instant(msg):
+            # runs synchronously inside the bot's DM send: the reply reaches the bot before the next prompt is out
+            if prompt_role(msg) == "bowler" and fired["n"] == 0:
+                fired["n"] += 1
+                bowler = msg.channel.recipient
+                reply = discord.Message(channel=bowler.dm_channel, author=bowler, content="²")
+                reply.created_at = msg.created_at
+                # real Discord: the reply arrives after the bot's send() has yielded (HTTP round trip), so the
+                # pick listener is registered but not 'ready' yet. call_soon reproduces that ordering.
+                asyncio.get_event_loop().call_soon(w.bot.dispatch, "message", reply)
+        for p in b:
+            p.member.dm_channel.listeners.insert(0, instant)
+        await wait_until(lambda: fired["n"] > 0, timeout=10)
+        await asyncio.sleep(0.3)
+        crashed = "Something went wrong" in ch.all_text()
+        save_evidence("early_superscript_reply", {"match_loop_crashed": crashed, "paused": mi.paused,
+                                                  "pause_reason": mi.pause_reason})
+        mi.match_abandoned = True
+        mi.interrupt.set()
+        mi.resume_event.set()
+>       assert not crashed, "an early '²' DM crashed the match loop (match paused with an error)"
+E       AssertionError: an early '²' DM crashed the match loop (match paused with an error)
+E       assert not True
+
+audit\test_audit_gameplay_security.py:201: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+ERROR    core.backend.game:game.py:438 match loop crashed in channel 10000000000062128
+Traceback (most recent call last):
+  File "C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py", line 425, in run
+    await self.play_innings(mi.innings, resume=resume)
+  File "C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py", line 553, in play_innings
+    outcome = await self.request_ball()
+              ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py", line 1401, in request_ball
+    bat_response, bowl_response, bat_msg, bowl_msg = await self.get_players_response()
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py", line 1376, in get_players_response
+    (bat_response, bat_msg), (bowl_response, bowl_msg) = await asyncio.gather(
+                                                         ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py", line 1460, in wait_for_response
+    early = waiter.prompt_sent(getattr(message, "created_at", None))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py", line 2433, in prompt_sent
+    if int(m.content.strip()) > 6:
+       ^^^^^^^^^^^^^^^^^^^^^^
+ValueError: invalid literal for int() with base 10: '²'
+ERROR    core.backend.telemetry:telemetry.py:374 error in match loop (innings): ValueError: invalid literal for int() with base 10: '²'
+_____________________ test_team_name_cannot_ping_everyone _____________________
+
+    @run
+    async def test_team_name_cannot_ping_everyone():
+        """`+ctn A @everyone`: the bot repeats the name in a plain message. Nothing should be able to ping @everyone."""
+        w = World()
+        await w.setup()
+        ch = w.channel()
+        host = make_players(w, ["Host"])[0]
+        await w.cmd("create", host, ch)
+        captured = []
+        orig = ch.send
+    
+        async def spy(content=None, **kw):
+            captured.append((content, kw.get("allowed_mentions")))
+            return await orig(content, **kw)
+        ch.send = spy
+        await w.cmd("ctn", host, ch, "A", new_name="@everyone")
+        content, am = captured[-1]
+        bot_default = getattr(w.bot, "allowed_mentions", None)
+        save_evidence("team_name_mention", {"reply": content, "allowed_mentions_on_send": repr(am),
+                                            "bot_default_allowed_mentions": repr(bot_default),
+                                            "create_bot_sets_allowed_mentions": "allowed_mentions" in
+                                            open(__import__("core.init", fromlist=["x"]).__file__, encoding="utf-8").read()})
+        pings_everyone = "@everyone" in (content or "") and am is None and bot_default is None
+>       assert not pings_everyone, f"reply {content!r} is sent with no AllowedMentions — a real @everyone ping"
+E       AssertionError: reply "Team A's name has been changed to **@everyone**." is sent with no AllowedMentions — a real @everyone ping
+E       assert not True
+
+audit\test_audit_gameplay_security.py:256: AssertionError
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+=================================== PASSES ====================================
+__________ test_n_simultaneous_matches_complete_and_stay_isolated[1] __________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+__________ test_n_simultaneous_matches_complete_and_stay_isolated[2] __________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+__________ test_n_simultaneous_matches_complete_and_stay_isolated[5] __________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_________ test_n_simultaneous_matches_complete_and_stay_isolated[10] __________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_________ test_n_simultaneous_matches_complete_and_stay_isolated[25] __________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_________ test_n_simultaneous_matches_complete_and_stay_isolated[50] __________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+______ test_cancel_one_match_others_continue_and_one_crash_is_contained _______
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+ERROR    core.backend.game:game.py:438 match loop crashed in channel 10000000000027291
+Traceback (most recent call last):
+  File "C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py", line 425, in run
+    await self.play_innings(mi.innings, resume=resume)
+  File "C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py", line 553, in play_innings
+    outcome = await self.request_ball()
+              ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py", line 1431, in request_ball
+    await self.resolve_ball(int(bat_response), int(bowl_response))
+  File "C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\tests\audit\test_audit_concurrency.py", line 138, in boom
+    raise RuntimeError("injected failure for the audit")
+RuntimeError: injected failure for the audit
+ERROR    core.backend.telemetry:telemetry.py:374 error in match loop (innings): RuntimeError: injected failure for the audit
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_______ test_restart_with_ten_active_matches_restores_and_finishes_all ________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_____________ test_same_user_joins_two_lobbies_at_the_same_moment _____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_________________ test_restore_when_a_player_left_the_server __________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+____________ test_dm_closed_mid_match_and_all_players_afk_finishes ____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+__________ test_daily_double_claim_and_give_overdraft_are_prevented ___________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_______________ test_out_of_range_and_garbage_picks_are_refused _______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+______________ test_players_of_one_match_cannot_control_another _______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+________ test_host_who_is_not_captain_and_sub_permission_matches_docs _________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+__________________ test_scripted_innings_arithmetic_is_exact __________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_________________ test_fifth_dot_rule_and_follow_on_boundary __________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_____________________ test_tie_and_win_margins_are_exact ______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_______________ test_full_random_matches_never_break_the_maths ________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+__________ test_per_ball_serialisation_cost_grows_with_match_length ___________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+__________________ test_database_requests_per_ball_on_turso ___________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+__________________ test_info_command_latency_on_a_long_match __________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_________________ test_image_command_spam_and_event_loop_lag __________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_____________ test_website_pages_xss_console_screenshots_and_api ______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+============================== slowest durations ==============================
+193.05s call     audit/test_audit_concurrency.py::test_sustained_load_memory_and_bookkeeping_growth
+146.03s call     audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[50]
+53.99s call     audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[25]
+49.88s call     audit/test_audit_gameplay_security.py::test_full_random_matches_never_break_the_maths
+26.10s call     audit/test_audit_website.py::test_website_pages_xss_console_screenshots_and_api
+12.68s call     audit/test_audit_concurrency.py::test_restart_with_ten_active_matches_restores_and_finishes_all
+11.19s call     audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[10]
+10.19s call     audit/test_audit_edge_cases.py::test_dm_closed_mid_match_and_all_players_afk_finishes
+5.33s call     audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[2]
+4.54s call     audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[5]
+4.29s call     audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[1]
+3.93s call     audit/test_audit_concurrency.py::test_cancel_one_match_others_continue_and_one_crash_is_contained
+2.83s call     audit/test_audit_performance.py::test_database_requests_per_ball_on_turso
+2.66s call     audit/test_audit_performance.py::test_image_command_spam_and_event_loop_lag
+1.38s call     audit/test_audit_edge_cases.py::test_restore_when_a_player_left_the_server
+1.24s call     audit/test_audit_edge_cases.py::test_match_channel_deleted_during_downtime_leaves_no_ghost_live_match
+0.60s call     audit/test_audit_edge_cases.py::test_bot_removed_from_server_mid_match
+0.50s call     audit/test_audit_performance.py::test_per_ball_serialisation_cost_grows_with_match_length
+0.37s call     audit/test_audit_performance.py::test_info_command_latency_on_a_long_match
+0.35s call     audit/test_audit_gameplay_security.py::test_early_superscript_digit_reply_does_not_crash_the_match
+0.09s call     audit/test_audit_edge_cases.py::test_host_can_be_substituted_out_of_their_own_lobby
+0.08s call     audit/test_audit_gameplay_security.py::test_unicode_superscript_digit_is_rejected_not_counted_as_afk
+0.07s call     audit/test_audit_gameplay_security.py::test_scripted_innings_arithmetic_is_exact
+0.05s call     audit/test_audit_gameplay_security.py::test_out_of_range_and_garbage_picks_are_refused
+0.05s call     audit/test_audit_gameplay_security.py::test_daily_double_claim_and_give_overdraft_are_prevented
+0.05s call     audit/test_audit_gameplay_security.py::test_shop_two_different_items_at_once_both_kept
+0.05s call     audit/test_audit_gameplay_security.py::test_players_of_one_match_cannot_control_another
+0.05s call     audit/test_audit_gameplay_security.py::test_double_click_on_lobby_start_button_starts_once
+0.04s call     audit/test_audit_gameplay_security.py::test_shop_buy_race_charges_once
+0.04s call     audit/test_audit_gameplay_security.py::test_host_who_is_not_captain_and_sub_permission_matches_docs
+0.04s call     audit/test_audit_gameplay_security.py::test_team_name_cannot_ping_everyone
+0.04s call     audit/test_audit_gameplay_security.py::test_toss_cannot_be_rerun_by_the_captain_who_lost_it
+0.04s call     audit/test_audit_gameplay_security.py::test_tie_and_win_margins_are_exact
+0.04s call     audit/test_audit_edge_cases.py::test_team_names_are_stored_with_markdown_backslashes
+0.04s call     audit/test_audit_gameplay_security.py::test_fifth_dot_rule_and_follow_on_boundary
+0.03s call     audit/test_audit_concurrency.py::test_double_start_consequence_live_scorecard_and_saved_state
+0.03s call     audit/test_audit_concurrency.py::test_same_user_joins_two_lobbies_at_the_same_moment
+0.03s call     audit/test_audit_concurrency.py::test_simultaneous_toss_requests_give_one_toss
+0.03s call     audit/test_audit_concurrency.py::test_double_start_race_creates_one_game
+
+(78 durations < 0.005s hidden.  Use -vv to show these durations.)
+=========================== short test summary info ===========================
+PASSED audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[1]
+PASSED audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[2]
+PASSED audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[5]
+PASSED audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[10]
+PASSED audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[25]
+PASSED audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[50]
+PASSED audit/test_audit_concurrency.py::test_cancel_one_match_others_continue_and_one_crash_is_contained
+PASSED audit/test_audit_concurrency.py::test_restart_with_ten_active_matches_restores_and_finishes_all
+PASSED audit/test_audit_concurrency.py::test_same_user_joins_two_lobbies_at_the_same_moment
+PASSED audit/test_audit_edge_cases.py::test_restore_when_a_player_left_the_server
+PASSED audit/test_audit_edge_cases.py::test_dm_closed_mid_match_and_all_players_afk_finishes
+PASSED audit/test_audit_gameplay_security.py::test_daily_double_claim_and_give_overdraft_are_prevented
+PASSED audit/test_audit_gameplay_security.py::test_out_of_range_and_garbage_picks_are_refused
+PASSED audit/test_audit_gameplay_security.py::test_players_of_one_match_cannot_control_another
+PASSED audit/test_audit_gameplay_security.py::test_host_who_is_not_captain_and_sub_permission_matches_docs
+PASSED audit/test_audit_gameplay_security.py::test_scripted_innings_arithmetic_is_exact
+PASSED audit/test_audit_gameplay_security.py::test_fifth_dot_rule_and_follow_on_boundary
+PASSED audit/test_audit_gameplay_security.py::test_tie_and_win_margins_are_exact
+PASSED audit/test_audit_gameplay_security.py::test_full_random_matches_never_break_the_maths
+PASSED audit/test_audit_performance.py::test_per_ball_serialisation_cost_grows_with_match_length
+PASSED audit/test_audit_performance.py::test_database_requests_per_ball_on_turso
+PASSED audit/test_audit_performance.py::test_info_command_latency_on_a_long_match
+PASSED audit/test_audit_performance.py::test_image_command_spam_and_event_loop_lag
+PASSED audit/test_audit_website.py::test_website_pages_xss_console_screenshots_and_api
+FAILED audit/test_audit_concurrency.py::test_double_start_race_creates_one_game
+FAILED audit/test_audit_concurrency.py::test_double_start_consequence_live_scorecard_and_saved_state
+FAILED audit/test_audit_concurrency.py::test_simultaneous_toss_requests_give_one_toss
+FAILED audit/test_audit_concurrency.py::test_sustained_load_memory_and_bookkeeping_growth
+FAILED audit/test_audit_edge_cases.py::test_match_channel_deleted_during_downtime_leaves_no_ghost_live_match
+FAILED audit/test_audit_edge_cases.py::test_bot_removed_from_server_mid_match
+FAILED audit/test_audit_edge_cases.py::test_team_names_are_stored_with_markdown_backslashes
+FAILED audit/test_audit_edge_cases.py::test_host_can_be_substituted_out_of_their_own_lobby
+FAILED audit/test_audit_gameplay_security.py::test_double_click_on_lobby_start_button_starts_once
+FAILED audit/test_audit_gameplay_security.py::test_toss_cannot_be_rerun_by_the_captain_who_lost_it
+FAILED audit/test_audit_gameplay_security.py::test_shop_buy_race_charges_once
+FAILED audit/test_audit_gameplay_security.py::test_shop_two_different_items_at_once_both_kept
+FAILED audit/test_audit_gameplay_security.py::test_unicode_superscript_digit_is_rejected_not_counted_as_afk
+FAILED audit/test_audit_gameplay_security.py::test_early_superscript_digit_reply_does_not_crash_the_match
+FAILED audit/test_audit_gameplay_security.py::test_team_name_cannot_ping_everyone
+15 failed, 24 passed in 532.64s (0:08:52)
+exit=1

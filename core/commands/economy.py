@@ -16,6 +16,7 @@ from core.ui import theme
 from core.ui.paginator import send_pages
 from core.ui import player_stats
 from core.backend.resolve import find_user
+from core.backend import modes
 
 ECO = config.economy
 DAY = 24 * 3600
@@ -39,12 +40,12 @@ LB_ALIASES = {"run": "runs", "r": "runs", "wicket": "wickets", "wkts": "wickets"
 TOURNAMENT_WORDS = ("tournament", "tournaments", "tour", "tours", "t", "tn")
 
 
-def leaderboard_url(category: str, scope: str = "overall") -> str:
-    """The website page: #/leaderboard/<category> or #/tournament-leaderboard/<category>."""
+def leaderboard_url(category: str, scope: str = "overall", mode: str | None = None) -> str:
+    """The website page: #/leaderboard/<category> or #/tournament-leaderboard/<category> (+ /<mode>)."""
     if not config.website_url:
         return ""
     page = "leaderboard" if scope == "overall" else "tournament-leaderboard"
-    return f"{config.website_url}/#/{page}/{category}"
+    return f"{config.website_url}/#/{page}/{category}" + (f"/{mode}" if mode else "")
 
 
 WEB_SORTS = ("runs", "wickets", "wins", "matches", "average", "highest", "hattricks", "sixes", "potm", "coins")
@@ -61,6 +62,19 @@ TOURNAMENT_TOTALS_SQL = (
     "ELSE CAST(SUM(p.runs) AS REAL) END AS batting_average "
     "FROM player_match_stats p JOIN matches m ON m.match_id = p.match_id "
     "WHERE m.tournament_id IS NOT NULL AND m.tournament_id != '' GROUP BY p.userid")
+
+
+def totals_sql(tournament: bool, mode: str | None) -> tuple[str, list]:
+    """Per-player totals from every finished match line, optionally only tournament matches and/or one mode
+    (matches from before modes existed count as classic). Same column names as `profiles`."""
+    base, _, _ = TOURNAMENT_TOTALS_SQL.partition(" WHERE ")
+    where, args = [], []
+    if tournament:
+        where.append("m.tournament_id IS NOT NULL AND m.tournament_id != ''")
+    if mode:
+        where.append("COALESCE(m.mode, 'classic') = ?")
+        args.append(mode)
+    return base + (" WHERE " + " AND ".join(where) if where else "") + " GROUP BY p.userid", args
 
 
 def _color(row) -> int:
@@ -122,7 +136,8 @@ def economy(bot: commands.Bot):
         await ctx.send(embed=e)
 
     @bot.command(name="userstats", aliases=["us", "stats"],
-                 help="Stats: overall, friendly, tournament, per tournament and past matches. userstats [@user] [scope] [image]")
+                 help="Stats: overall, friendly, tournament, per tournament, past matches, classic and multiplayer. "
+                      "userstats [@user] [scope] [image]")
     async def userstats(ctx: commands.Context, *args):
         user, scope, as_image = ctx.author, "overall", False
         for a in args:
@@ -136,7 +151,7 @@ def economy(bot: commands.Bot):
                 found = await find_user(bot, a)
                 if found is None:
                     await ctx.send(f"I couldn't find that user. Usage: `{config.prefix}userstats [@user] "
-                                   f"[overall|friendly|tournament|tours|matches]`")
+                                   f"[overall|friendly|tournament|tours|matches|classic|multi]`")
                     return
                 user = found
         row = await db_profile(user)
@@ -159,12 +174,12 @@ def economy(bot: commands.Bot):
         users, scope = [], "overall"
         for a in args:
             word = player_stats.SCOPE_ALIASES.get(str(a).lower(), str(a).lower())
-            if word in ("overall", "friendly", "tournament"):
+            if word in ("overall", "friendly", "tournament", "classic", "multi"):
                 scope = word
                 continue
             found = await find_user(bot, a)
             if found is None:
-                await ctx.send(f"I couldn't find `{a}`. Usage: `{config.prefix}compare @a [@b] [overall|friendly|tournament]`")
+                await ctx.send(f"I couldn't find `{a}`. Usage: `{config.prefix}compare @a [@b] [overall|friendly|tournament|classic|multi]`")
                 return
             users.append(found)
         if len(users) == 1:
@@ -182,7 +197,8 @@ def economy(bot: commands.Bot):
     async def matchlog(ctx: commands.Context, user: discord.User = None):
         user = user or ctx.author
         rows = await bot.db.fetch(
-            "SELECT p.*, m.team_a, m.team_b, m.result_text FROM player_match_stats p LEFT JOIN matches m "
+            "SELECT p.*, m.team_a, m.team_b, m.result_text, COALESCE(m.mode, 'classic') AS mode "
+            "FROM player_match_stats p LEFT JOIN matches m "
             "ON m.match_id = p.match_id WHERE p.userid = ? ORDER BY p.created_at DESC LIMIT 50", [str(user.id)])
         if not rows:
             await ctx.send(f"**{user.name}** hasn't finished a match yet.")
@@ -193,7 +209,8 @@ def economy(bot: commands.Bot):
             e = discord.Embed(title=f"📜 {user.name}'s match log", color=theme.CREAM)
             for r in rows[i:i + 5]:
                 e.add_field(
-                    name=f"{icon.get(r['result'], '•')} {r['team_a']} v {r['team_b']} — {r['result']}",
+                    name=f"{icon.get(r['result'], '•')} {r['team_a']} v {r['team_b']} — {r['result']}"
+                         + (" • 👥" if r.get("mode") == "multi" else ""),
                     value=(f"Bat **{r['runs']}** ({r['balls']}) • Bowl **{r['wickets']}/{r['runs_conceded']}** "
                            f"({theme.overs_str(r['balls_bowled'])})"
                            f"{' • 🌟 POTM' if r['potm'] else ''} • +{r['coins']} {theme.COIN}\n"
@@ -211,7 +228,8 @@ def economy(bot: commands.Bot):
 
     @bot.command(name="leaderboard", aliases=["lb", "top"],
                  help="The overall leaderboards (every match): runs, wickets, coins, wins, matches, average, highest, "
-                      "hattricks, sixes, potm. Add 'server' for this server only. Tournament stats: tlb.")
+                      "hattricks, sixes, potm. Add 'server' for this server only, 'classic' or 'multi' for one mode. "
+                      "Tournament stats: tlb.")
     async def leaderboard(ctx: commands.Context, *args):
         await show_leaderboard(ctx, args, "overall")
 
@@ -223,10 +241,12 @@ def economy(bot: commands.Bot):
 
     async def show_leaderboard(ctx: commands.Context, args, scope: str):
         """One leaderboard. scope is overall (profiles) or tournament (every tournament match, added up)."""
-        category, server = "runs", False
+        category, server, mode = "runs", False, None
         for a in args:
             word = str(a).lower()
-            if word in ("server", "s", "guild"):
+            if modes.parse(word):
+                mode = modes.parse(word)
+            elif word in ("server", "s", "guild"):
                 server = True
             elif word in ("global", "overall", "all", "career", "o"):
                 scope = "overall"
@@ -236,6 +256,10 @@ def economy(bot: commands.Bot):
                 category = LB_ALIASES.get(word, word)
         if category not in LEADERBOARDS:
             await ctx.send(f"Pick one of: {', '.join(f'`{k}`' for k in LEADERBOARDS)}")
+            return
+        if mode and category == "coins":
+            await ctx.send("Coins aren't counted per mode. Try `runs`, `wickets`, `wins`, `average` …, or "
+                           f"`{config.prefix}lb coins` for the coin leaderboard.")
             return
         if scope == "tournament" and category == "coins":
             await ctx.send("Coins aren't earned per tournament. Try `runs`, `wickets`, `wins`, `average` …, or "
@@ -253,10 +277,16 @@ def economy(bot: commands.Bot):
                 return
             where += f" AND userid IN ({','.join('?' for _ in ids)})"
             args_sql = ids
-        source = "profiles" if scope == "overall" else f"({TOURNAMENT_TOTALS_SQL})"
+        if scope == "overall" and not mode:
+            source, src_args = "profiles", []
+        else:
+            sql, src_args = totals_sql(scope == "tournament", mode)
+            source = f"({sql})"
         rows = await bot.db.fetch(f"SELECT * FROM {source} {where} ORDER BY {col} DESC, matches_played DESC LIMIT 50",
-                                  args_sql)
+                                  src_args + args_sql)
         title = ("Tournament " + title[0].lower() + title[1:]) if scope == "tournament" else title
+        if mode:
+            title = f"{modes.label(mode)} — {title[0].lower() + title[1:]}"
         if server and ctx.guild is not None:
             title += f" — {ctx.guild.name}"
         if not rows:
@@ -266,6 +296,8 @@ def economy(bot: commands.Bot):
         medals = {1: "🥇", 2: "🥈", 3: "🥉"}
         what = ("every recorded match" if scope == "overall"
                 else "every tournament match, all tournaments combined")
+        if mode:
+            what += f", {modes.label(mode).lower()} matches only"
         cmd = "lb" if scope == "overall" else "tlb"
         other = f"{config.prefix}tlb" if scope == "overall" else f"{config.prefix}lb"
         pages = []
@@ -277,9 +309,9 @@ def economy(bot: commands.Bot):
             e = discord.Embed(title=f"🏆 {title}", description="\n".join(lines), color=theme.GOLD)
             e.set_footer(text=theme.footer_text(
                 f"{config.prefix}{cmd} {category} • categories: {', '.join(list(LEADERBOARDS)[:5])} … • add server"
-                f" • {'tournament stats' if scope == 'overall' else 'overall'}: {other}"))
+                f" • add classic or multi • {'tournament stats' if scope == 'overall' else 'overall'}: {other}"))
             if config.website_url:
-                e.url = leaderboard_url(category if category in WEB_SORTS else "runs", scope)
+                e.url = leaderboard_url(category if category in WEB_SORTS else "runs", scope, mode)
             pages.append(e)
         await send_pages(ctx, pages)
 

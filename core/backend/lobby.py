@@ -199,11 +199,15 @@ def lobby_embed(mi) -> discord.Embed:
         stage = tournament_stage_text(info)
         badge = (f"🏆 **{info['name']}** — match **#{info['number']}**"
                  + (f" • {stage}" if stage else "") + "\n")
+    multi = getattr(mi, "mode", "classic") == "multi"
     e = discord.Embed(
-        title=f"{theme.STADIUM} {getattr(mi.channel, 'name', 'Match')} — Test Match Lobby",
+        title=f"{theme.STADIUM} {getattr(mi.channel, 'name', 'Match')} — "
+              + ("Multiplayer Test Match Lobby" if multi else "Test Match Lobby"),
         description=(
             f"{badge}Host: **{mi.host.name}**\n"
-            f"Players: **{len(mi.players)}/{config.game['max_players']}** • Lobby: {status}\n"
+            + ("Mode: **👥 Multiplayer** — two batters bat together; odd runs and the end of an over swap the strike\n"
+               if multi else "Mode: **🏏 Classic**\n")
+            + f"Players: **{len(mi.players)}/{config.game['max_players']}** • Lobby: {status}\n"
             f"Overs/day: **{overs if overs else theme.CROSS}** • Days: **{days if days else theme.CROSS}**\n"
             f"Toss: {toss}\n{theme.SEP}"
         ),
@@ -232,7 +236,8 @@ def lobby_embed(mi) -> discord.Embed:
     if not mi.toss_winner:
         steps.append(f"`{p}toss`")
     steps.append(f"`{p}start`")
-    e.add_field(name="Next steps (host)", value=" → ".join(steps) + "\n-# or use the buttons below", inline=False)
+    e.add_field(name="Next steps (host)", value=" → ".join(steps) + "\n-# or use the buttons below • "
+                f"`{p}mode classic|multi` switches the mode", inline=False)
     elapsed = int(time.time() - mi.created_at)
     minutes, seconds = divmod(elapsed, 60)
     e.set_footer(text=theme.footer_text(f"Created {minutes} min {seconds} sec ago • (H) host (C) captain (R) rep (sub) substitute"))

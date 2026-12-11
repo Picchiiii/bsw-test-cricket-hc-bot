@@ -19,6 +19,12 @@ _GAME_DEFAULTS = {
     "max_days": 5,
     "lobby_ttl_minutes": 60,
     "last_man_bats": False,
+    # ── multiplayer mode (+create multi): two batters at the crease ──
+    # last_man_bats for multiplayer matches: false = the innings ends when one batter is left (nobody to bat
+    # with), true = the last batter bats on alone. Hosts change it per match with +settings last_man_bats
+    "multi_last_man_bats": False,
+    # false = nobody can create multiplayer matches (the owner can also switch it off live: +disable multiplayer)
+    "multi_enabled": True,
     "use_custom_emojis": True,
     # representatives (+join rep): most runs a rep may score in one innings (0 = no cap)
     "rep_run_cap": 30,

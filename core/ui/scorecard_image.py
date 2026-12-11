@@ -48,10 +48,14 @@ def build_scorecard_data(mi, mode: str) -> dict:
     if mode == "result":
         headline = game.result_text() if game else "Result"
         state = f"Result • {mi.crr_day} day{'s' if mi.crr_day != 1 else ''} played"
+        if getattr(mi, "mode", "classic") == "multi":
+            state += " • Multiplayer"
         status = ""
     else:
         headline = ""
         state = f"Stumps • End of day {mi.crr_day} of {mi.match_settings.get('days') or '?'}"
+        if getattr(mi, "mode", "classic") == "multi":
+            state += " • Multiplayer"
         status = game.lead_trail_or_target() if game else ""
     potm = None
     if mi.potm:

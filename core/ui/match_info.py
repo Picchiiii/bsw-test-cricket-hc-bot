@@ -41,7 +41,7 @@ def own_entries(mi, player_id, role: str) -> list[dict]:
 
 def default_role(mi, player) -> str:
     """'bat' if they are batting (or batted last), 'bowl' if they are bowling (or bowled last)."""
-    if player == mi.curr_batsman:
+    if player == mi.curr_batsman or player == getattr(mi, "non_striker", None):
         return "bat"
     if player == mi.curr_bowler:
         return "bowl"
@@ -105,6 +105,8 @@ def match_info_embed(mi) -> discord.Embed:
         state = "🌙 Stumps"
     head.append(f"{state} • Day **{mi.crr_day}/{mi.match_settings.get('days') or '?'}** • Innings **{mi.innings}** • "
                 f"{mi.match_settings.get('overs')} overs/day • Host **{mi.host.name if mi.host else '?'}**")
+    if getattr(mi, "mode", "classic") == "multi":
+        head.append("👥 **Multiplayer** — two batters bat together")
     if game is not None and mi.phase == "innings":
         head.append(game.compute_scorecard())
     elif mi.innings_scorecards:
@@ -118,7 +120,14 @@ def match_info_embed(mi) -> discord.Embed:
         crease = []
         if bat is not None:
             r = game.row(bat) or {}
-            crease.append(f"{theme.BAT} **{bat.name}** {r.get('runs', 0)} ({r.get('balls', 0)})")
+            star = "*" if mi.is_multi else ""
+            crease.append(f"{theme.BAT} **{bat.name}{star}** {r.get('runs', 0)} ({r.get('balls', 0)})")
+            if mi.is_multi:
+                if mi.non_striker is not None:
+                    r = game.row(mi.non_striker) or {}
+                    crease.append(f"{theme.BAT} {mi.non_striker.name} {r.get('runs', 0)} ({r.get('balls', 0)})")
+                crease.append(f"-# 🤝 Partnership {mi.partnership.get('runs', 0)} ({mi.partnership.get('balls', 0)} balls)"
+                              + (" • batting alone" if mi.non_striker is None else " • * = on strike"))
         if bowl is not None:
             r = game.row(bowl) or {}
             crease.append(f"{theme.BALL} **{bowl.name}** {r.get('wickets', 0)}-{r.get('runs_given', 0)} "
@@ -143,7 +152,7 @@ def match_info_embed(mi) -> discord.Embed:
             if game is not None and mi.phase == "innings":
                 r = game.row(p) or {}
                 if side == mi.batting_turn:
-                    if p == mi.curr_batsman:
+                    if p == mi.curr_batsman or p == mi.non_striker:
                         extra = f" — 🏏 {r.get('runs', 0)}*"
                     elif r.get("is_out"):
                         extra = f" — {r.get('runs', 0)}"
@@ -413,7 +422,9 @@ def squads_detail_embed(mi) -> discord.Embed:
                 continue
             if side == mi.batting_turn:
                 if p == mi.curr_batsman:
-                    st = f"🏏 batting {r['runs']}* ({r['balls']})"
+                    st = f"🏏 {'on strike' if mi.is_multi else 'batting'} {r['runs']}* ({r['balls']})"
+                elif p == mi.non_striker:
+                    st = f"🏏 non-striker {r['runs']}* ({r['balls']})"
                 elif r.get("is_out"):
                     st = f"out {r['runs']} ({r['balls']})"
                 elif r.get("retired") == "afk":

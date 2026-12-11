@@ -11,6 +11,7 @@ from core.backend.lobby import lobby_embed
 from core.ui import theme
 from core.backend import match_settings
 from core.backend.views.settings_view import SettingsView
+from core.backend import modes
 
 logger = logging.getLogger(__name__)
 G = config.game
@@ -42,11 +43,22 @@ def host(bot: commands.Bot):
                        f"(`{config.prefix}tour settings`). Use `{config.prefix}tm off` to make it a friendly.")
         return True
 
-    @bot.command(name="create", aliases=["c"], help="Create a test match lobby in this channel.")
+    @bot.command(name="create", aliases=["c"],
+                 help="Create a test match lobby in this channel. create multi = multiplayer (two batters bat together).")
     @commands.guild_only()
-    async def create_match(ctx: commands.Context):
+    async def create_match(ctx: commands.Context, *args):
+        mode = modes.CLASSIC
+        if args:
+            mode = modes.parse(args[0])
+            if mode is None:
+                await ctx.send(f"Unknown mode `{args[0]}`. Use `{config.prefix}create` for a classic match or "
+                               f"`{config.prefix}create multi` for multiplayer (two batters bat together).")
+                return
         if ctx.channel.id in ctx.bot.active_matches:
             await ctx.send("A match is already active in this channel.")
+            return
+        if mode == modes.MULTI and not modes.multi_enabled(ctx.bot) and not await ctx.bot.is_owner(ctx.author):
+            await ctx.send(f"Multiplayer matches are switched off right now. `{config.prefix}create` makes a classic match.")
             return
         maint = getattr(ctx.bot, "maintenance", None)
         if maint is not None and maint.active and not await ctx.bot.is_owner(ctx.author):
@@ -58,14 +70,16 @@ def host(bot: commands.Bot):
             return
 
         match_instance = MatchInstance(bot, ctx)
+        modes.set_mode(match_instance, mode)
         ctx.bot.active_matches[ctx.channel.id] = match_instance
 
         match_instance.players.append(ctx.author)
         join_segregate_player(match_instance, ctx.author)
 
         join_match_view = JoinMatchView(match_instance, None)
+        kind = "A **multiplayer** match (two batters bat together)" if mode == modes.MULTI else "A match"
         join_message = await ctx.send(
-            f"A match of hand cricket has been created by **{ctx.author.name}**. Click below or use `{config.prefix}join` to join the match.",
+            f"{kind} of hand cricket has been created by **{ctx.author.name}**. Click below or use `{config.prefix}join` to join the match.",
             embed=lobby_embed(match_instance),
             view=join_match_view
         )
@@ -114,6 +128,7 @@ def host(bot: commands.Bot):
             title="Match Instance Details",
             description=(
                 f"Match ID: `{mi.match_id}`\n"
+                f"Mode: **{modes.badge(modes.mode_of(mi))}**\n"
                 f"Created: <t:{int(mi.created_at)}:R>\n"
                 f"Host: **{mi.host.name}**\n"
                 f"Players: {', '.join([player.name for player in mi.players])}\n"
@@ -125,7 +140,8 @@ def host(bot: commands.Bot):
                 f"Team B Captain: **{mi.teamB_captain.name if mi.teamB_captain else 'Not set'}**\n"
                 f"Toss Winner: **{mi.toss_winner.name if mi.toss_winner else 'Not set'}**\n"
                 f"Current Batsman: **{mi.curr_batsman.name if mi.curr_batsman else 'Not set'}**\n"
-                f"Current Bowler: **{mi.curr_bowler.name if mi.curr_bowler else 'Not set'}**\n"
+                + (f"Non-striker: **{mi.non_striker.name if mi.non_striker else 'nobody'}**\n" if mi.is_multi else "")
+                + f"Current Bowler: **{mi.curr_bowler.name if mi.curr_bowler else 'Not set'}**\n"
                 f"Batting Team: **{mi.team_name(mi.batting_turn) if mi.batting_turn else 'Not set'}**\n"
                 f"Bowling Team: **{mi.team_name(mi.bowling_turn) if mi.bowling_turn else 'Not set'}**\n"
                 f"{mi.team_settings['Team A name']}: {fmt(a)}\n"   # FIX (B12): real per-team fields
@@ -143,6 +159,7 @@ def host(bot: commands.Bot):
         "day": lambda mi: f"Day: **{mi.crr_day}**",
         "target": lambda mi: f"Target: **{mi.target if mi.target is not None else 'not set yet'}**",
         "host": lambda mi: f"Host: **{mi.host.name}**",
+        "mode": lambda mi: f"Mode: **{modes.badge(modes.mode_of(mi))}** — {modes.BLURBS[modes.mode_of(mi)]}",
         "captains": lambda mi: (f"{mi.team_settings['Team A name']}: **{mi.teamA_captain.name if mi.teamA_captain else '-'}**\n"
                                 f"{mi.team_settings['Team B name']}: **{mi.teamB_captain.name if mi.teamB_captain else '-'}**"),
         "teams": lambda mi: (f"**{mi.team_settings['Team A name']}**: {', '.join(p.name for p in mi.teamA) or '-'}\n"
@@ -391,6 +408,49 @@ def host(bot: commands.Bot):
             await ctx.send(f"The match days have been set to **{days}**.")
         else:
             await ctx.send("Only the host can set the match days.")
+
+    @bot.command(name="mode", aliases=["gamemode", "gm"],
+                 help="The match mode: classic or multi (two batters bat together). Host: mode classic|multi in the lobby.")
+    @commands.guild_only()
+    async def match_mode(ctx: commands.Context, *args):
+        mi = get_match(ctx)
+        p = config.prefix
+        if not args:
+            lines = [f"{modes.badge(m)} — {modes.BLURBS[m]}" for m in modes.MODES]
+            e = discord.Embed(title="🎮 Match modes", color=theme.BLUE, description="\n\n".join(lines))
+            if mi is not None:
+                e.add_field(name="This match", value=f"**{modes.badge(modes.mode_of(mi))}**", inline=False)
+            e.set_footer(text=theme.footer_text(f"{p}create multi • host, in the lobby: {p}mode classic|multi"))
+            await ctx.send(embed=e)
+            return
+        if not mi:
+            await no_match(ctx)
+            return
+        mode = modes.parse(args[0])
+        if mode is None:
+            await ctx.send(f"Pick `classic` or `multi`, e.g. `{p}mode multi`.")
+            return
+        if ctx.author != mi.host:
+            await ctx.send("Only the host can change the match mode.")
+            return
+        if mi.game_started:
+            await ctx.send("The match has already started — the mode can only change in the lobby.")
+            return
+        if await tournament_fixed(ctx, mi, "the match mode and rules"):
+            return
+        if mode == modes.MULTI and not modes.multi_enabled(ctx.bot) and not await ctx.bot.is_owner(ctx.author):
+            await ctx.send("Multiplayer matches are switched off right now.")
+            return
+        if mode == modes.mode_of(mi):
+            await ctx.send(f"This is already a **{modes.label(mode).lower()}** match.")
+            return
+        modes.set_mode(mi, mode)
+        persist(mi)
+        rule = "the last batter bats alone" if mi.match_settings["last_man_bats"] else "the innings ends with one batter left"
+        await ctx.send(f"{modes.badge(mode)} This is now a **{modes.label(mode).lower()}** match. {modes.BLURBS[mode]}\n"
+                       f"-# Last batter rule reset to this mode's default: {rule} "
+                       f"(`{p}settings last_man_bats 1` or `0` to change).",
+                       embed=lobby_embed(mi))
 
     @bot.command(name="settings", aliases=["set"], help="Host: view or change advanced match settings.")
     @commands.guild_only()

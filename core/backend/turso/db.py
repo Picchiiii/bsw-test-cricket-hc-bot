@@ -268,6 +268,8 @@ MIGRATIONS: list[tuple[str, str, str]] = [
     ("player_match_stats", "maidens", "INTEGER DEFAULT 0"),
     ("player_match_stats", "best_w", "INTEGER DEFAULT 0"),
     ("player_match_stats", "best_r", "INTEGER DEFAULT 0"),
+    # match mode: classic | multi (multiplayer). Older matches have 'classic'.
+    ("matches", "mode", "TEXT DEFAULT 'classic'"),
 ]
 
 

@@ -10,23 +10,35 @@ from core.config import config
 from core.tournament import logic
 from core.ui import theme
 
-SCOPES = ("overall", "friendly", "tournament", "tournaments", "matches")
+SCOPES = ("overall", "friendly", "tournament", "tournaments", "matches", "classic", "multi")
 SCOPE_ALIASES = {"all": "overall", "career": "overall", "o": "overall", "f": "friendly", "friendlies": "friendly",
                  "casual": "friendly", "t": "tournament", "tour": "tournament", "tourney": "tournament",
                  "tours": "tournaments", "pt": "tournaments", "each": "tournaments", "m": "matches",
-                 "past": "matches", "history": "matches", "log": "matches"}
+                 "past": "matches", "history": "matches", "log": "matches", "multiplayer": "multi", "mp": "multi",
+                 "duo": "multi", "normal": "classic", "single": "classic", "cl": "classic"}
 logger = logging.getLogger(__name__)
 # the picture card shows one combined line: per-tournament / past-match pages use the nearest combined scope
 CARD_SCOPE = {"overall": "overall", "friendly": "friendly", "tournament": "tournament", "tournaments": "tournament",
-              "matches": "overall"}
-CARD_TITLES = {"overall": "Overall", "friendly": "Friendly", "tournament": "Tournament"}
+              "matches": "overall", "classic": "classic", "multi": "multi"}
+CARD_TITLES = {"overall": "Overall", "friendly": "Friendly", "tournament": "Tournament", "classic": "Classic",
+               "multi": "Multiplayer"}
+# the scopes that pick match lines by mode instead of by tournament / friendly
+MODE_SCOPES = ("classic", "multi")
+
+
+def lines_for(lines: list[dict], scope: str) -> list[dict]:
+    """The match lines of one combined scope: friendly, tournament, classic or multi."""
+    if scope in MODE_SCOPES:
+        return [r for r in lines if (r.get("mode") or "classic") == scope]
+    return [r for r in lines if bool(r.get("tournament_id")) == (scope == "tournament")]
 RESULT_ICON = {"WIN": "🟢", "LOSS": "🔴", "DRAW": "⚪", "TIE": "🟡"}
 
 
 async def match_lines(db, user_id) -> list[dict]:
     """Every finished-match line of a player, newest first, with the tournament it belonged to (if any)."""
     return await db.fetch(
-        "SELECT p.*, m.team_a, m.team_b, m.result_text, m.tournament_id, t.name AS tournament_name "
+        "SELECT p.*, m.team_a, m.team_b, m.result_text, m.tournament_id, t.name AS tournament_name, "
+        "COALESCE(m.mode, 'classic') AS mode "
         "FROM player_match_stats p LEFT JOIN matches m ON m.match_id = p.match_id "
         "LEFT JOIN tournaments t ON t.tournament_id = m.tournament_id "
         "WHERE p.userid = ? ORDER BY p.created_at DESC", [str(user_id)])
@@ -138,6 +150,8 @@ def matches_pages(user, lines: list[dict], limit: int = 50) -> list[discord.Embe
         e = discord.Embed(title=f"📜 {user.name} — past matches", color=theme.CREAM)
         for r in rows[i:i + 5]:
             kind = f"🏟️ {r['tournament_name']}" if r.get("tournament_id") else "🤝 Friendly"
+            if r.get("mode") == "multi":
+                kind += " • 👥 Multiplayer"
             link = theme.match_url(r["match_id"])
             e.add_field(
                 name=f"{RESULT_ICON.get(r['result'], '•')} {r['team_a'] or '?'} v {r['team_b'] or '?'} — {r['result'] or '-'}",
@@ -166,6 +180,10 @@ async def stats_pages(db, user, profile: dict) -> dict[str, list[discord.Embed]]
                                    theme.GOLD)],
         "tournaments": tournaments_pages(user, lines),
         "matches": matches_pages(user, lines),
+        "classic": [scope_embed(user, "classic matches", aggregate(lines_for(lines, "classic")),
+                                "One batter at a time • friendly + tournament", theme.CREAM)],
+        "multi": [scope_embed(user, "multiplayer matches", aggregate(lines_for(lines, "multi")),
+                              "Two batters bat together • friendly + tournament", theme.BLUE)],
     }
 
 
@@ -179,8 +197,7 @@ async def card_file(db, user, profile: dict, scope: str = "overall") -> discord.
             row, lines = from_profile(profile), None
         else:
             lines = await match_lines(db, user.id)
-            want = [r for r in lines if bool(r.get("tournament_id")) == (scope == "tournament")]
-            row = aggregate(want)
+            row = aggregate(lines_for(lines, scope))
         avatar = None
         try:
             avatar = await user.display_avatar.replace(size=128, format="png").read()
@@ -195,6 +212,10 @@ async def card_file(db, user, profile: dict, scope: str = "overall") -> discord.
             note = f"{n} tournament{'s' if n != 1 else ''}"
         elif scope == "friendly":
             note = "Matches outside tournaments"
+        elif scope == "classic":
+            note = "One batter at a time"
+        elif scope == "multi":
+            note = "Two batters bat together"
         data = {"name": getattr(user, "display_name", None) or user.name, "scope": CARD_TITLES[scope], "row": row,
                 "avatar": avatar, "note": note,
                 "rankings": await rankings.for_player(db, user.id, "tournament" if scope == "tournament" else "overall"),
@@ -252,7 +273,7 @@ def compare_embed(a_user, a: dict, b_user, b: dict, scope: str) -> discord.Embed
     e.add_field(name=a_user.name, value="\n".join(left), inline=True)
     e.add_field(name="​", value="\n".join(mid), inline=True)
     e.add_field(name=b_user.name, value="\n".join(right), inline=True)
-    e.set_footer(text=theme.footer_text(f"{config.prefix}compare @a @b [overall|friendly|tournament]"))
+    e.set_footer(text=theme.footer_text(f"{config.prefix}compare @a @b [overall|friendly|tournament|classic|multi]"))
     return e
 
 
@@ -261,12 +282,12 @@ async def scoped_line(db, user, profile: dict, scope: str) -> dict:
     if scope == "overall":
         return from_profile(profile)
     lines = await match_lines(db, user.id)
-    want = [r for r in lines if bool(r.get("tournament_id")) == (scope == "tournament")]
-    return aggregate(want) or aggregate([{"userid": str(user.id), "name": user.name}]) | {"matches": 0}
+    return aggregate(lines_for(lines, scope)) or aggregate([{"userid": str(user.id), "name": user.name}]) | {"matches": 0}
 
 
 SCOPE_LABELS = {"overall": "Overall", "friendly": "Friendly", "tournament": "Tournament",
-                "tournaments": "Per tournament", "matches": "Past matches"}
+                "tournaments": "Per tournament", "matches": "Past matches", "classic": "Classic",
+                "multi": "Multiplayer"}
 
 
 class StatsView(discord.ui.View):
@@ -288,7 +309,8 @@ class StatsView(discord.ui.View):
 
     def sync_buttons(self):
         for name, btn in (("overall", self.overall), ("friendly", self.friendly), ("tournament", self.tournament),
-                          ("tournaments", self.per_tournament), ("matches", self.past_matches)):
+                          ("tournaments", self.per_tournament), ("matches", self.past_matches),
+                          ("classic", self.classic), ("multi", self.multi)):
             btn.style = discord.ButtonStyle.blurple if name == self.scope else discord.ButtonStyle.grey
         n = len(self.pages[self.scope])
         self.prev.disabled = self.index == 0
@@ -324,6 +346,14 @@ class StatsView(discord.ui.View):
     @discord.ui.button(label="Past matches", row=0)
     async def past_matches(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.show(interaction, "matches")
+
+    @discord.ui.button(label="Classic", emoji="🏏", row=2)
+    async def classic(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.show(interaction, "classic")
+
+    @discord.ui.button(label="Multiplayer", emoji="👥", row=2)
+    async def multi(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.show(interaction, "multi")
 
     @discord.ui.button(emoji="◀️", style=discord.ButtonStyle.grey, row=1)
     async def prev(self, interaction: discord.Interaction, button: discord.ui.Button):

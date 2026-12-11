@@ -20,6 +20,8 @@ well, for example `+prefix !`; then both `+help` and `!help` work there. `+help`
 5. Host: `+start`. Captains choose their opening batter and bowler from dropdowns.
 6. **Open your DMs from server members** — every ball is played there.
 
+Want two batters at the crease? Type `+create multi` instead: see **§4a. Multiplayer mode**.
+
 ---
 
 ## 2. Playing a ball
@@ -111,6 +113,34 @@ A **Player of the Match** is named and coins are paid out (see §8).
 ### Scorecard images
 At every **stumps** and when the **match ends**, the bot posts an image scorecard: the scoreboard plus
 the full batting and bowling card of every innings so far — easy to save or share.
+
+---
+
+## 4a. Multiplayer mode
+
+`+create multi` makes a **multiplayer** match: two batters bat together, as in real cricket. The host can
+also switch a lobby with `+mode multi` (or back with `+mode classic`) before the start. `+mode` on its own
+shows both modes. Every rule is the classic one, except:
+
+* The batting captain picks **two openers**. The first is **on strike**; the second waits at the other end
+  (the **non-striker**).
+* Only the batter on strike gets the ball DM and picks a number.
+* **Odd runs (1, 3, 5) swap the strike**, and so does the **end of every over**. Even runs and dots keep it.
+  Example: on the last ball of an over the striker takes 1. The batters cross, then change ends for the new
+  over, so the same batter faces the first ball of the next over.
+* The non-striker gets a DM after **every ball**: what happened, their partner's score and whether they face next.
+* When a batter is out, the new batter comes in **on strike**.
+* Each batter has their own dot count for the over (a 5th dot is out, as always).
+* **The last batter.** By default (`last_man_bats` = 0) the innings ends when one batter is left: they have
+  nobody to bat with. The host can change it before the start with `+settings last_man_bats 1`; then the
+  last batter bats on **alone** and faces every ball.
+* Each team needs at least **2 players**.
+
+The live scoreboard shows both batters (* = on strike) and the partnership. `+strike` shows who is on strike,
+and `+partnership` (`+pship`) lists every partnership of the innings. Scorecards on the website list them too.
+
+Multiplayer matches count for your career like any other match. To see one mode only: `+stats multi`,
+`+lb runs multi` (or `classic`), and the **Classic** / **Multiplayer** buttons on `+stats`.
 
 ---
 
@@ -226,7 +256,8 @@ format is described in `docs/MATCH_SHEET.md`.
 ### Lobby & host
 | Command | What it does | Who |
 |---|---|---|
-| `+create` / `+c` | Create a lobby in this channel | anyone |
+| `+create` / `+c` | Create a lobby in this channel (`+create multi` = multiplayer, §4a) | anyone |
+| `+mode [classic\|multi]` | See the two modes; the host switches the lobby's mode | anyone; host to switch |
 | `+join` / `+j` | Join (`+join rep` joins as a representative, shown (R)) | anyone |
 | `+join sub A\|B` | Wait on a team's bench as an available substitute (optional, friendlies) | anyone |
 | `+sub <out> <in> [rep]` | Ask a player to come in for someone — lobby or mid-match; they press Accept (§5b) | that team's captain or the bot owner |
@@ -265,6 +296,8 @@ Advanced settings: `innings_overs`, `follow_on_pct`, `min_declare_overs`, `ball_
 | `+comm [count]` | Recent commentary | anyone |
 | `+squads` / `+xi` | Both XIs: batted, yet to bat, bowling figures | anyone |
 | `+required` / `+req` | Runs needed, wickets left, overs left today and in the match | anyone |
+| `+strike` / `+crease` | Who is batting (and on strike, in multiplayer), who is bowling, dots this over | anyone |
+| `+partnership [innings]` / `+pship` | Multiplayer: every partnership of the innings | anyone |
 | `+score` | Re-post the live scoreboard | anyone |
 | `+web` / `+website` | The website link of this match (or of the match you are playing in) | anyone |
 | `+scorecard [innings]` / `+sc` | Full batting & bowling card (menu to switch innings); `+sc <match id>` for an old match | anyone |
@@ -277,14 +310,14 @@ Advanced settings: `innings_overs`, `follow_on_pct`, `min_declare_overs`, `ball_
 | Command | What it does |
 |---|---|
 | `+profile [@user]` / `+me` | Profile card: matches, wins, runs, wickets, highest, hat-tricks, ducks, average, coins |
-| `+userstats [@user] [scope] [image]` / `+stats` | Detailed batting, bowling and results. Buttons switch between **Overall**, **Friendly**, **Tournament**, **Per tournament** and **Past matches** (scope words: `overall`, `friendly`, `tournament`, `tours`, `matches`). Add `image`, or press **🖼️ Image**, for a picture card |
+| `+userstats [@user] [scope] [image]` / `+stats` | Detailed batting, bowling and results. Buttons switch between **Overall**, **Friendly**, **Tournament**, **Per tournament**, **Past matches**, **Classic** and **Multiplayer** (scope words: `overall`, `friendly`, `tournament`, `tours`, `matches`, `classic`, `multi`). Add `image`, or press **🖼️ Image**, for a picture card |
 | `+rankings [batting\|bowling\|allrounder]` / `+icc` | The overall player rankings (every match), as a picture and a list (see "Rankings" below) |
 | `+trank [batting\|bowling\|allrounder]` | The tournament rankings (every tournament match, all tournaments combined) |
 | `+myrank [@user]` | Your three rankings, rating, movement and best ever |
-| `+compare @a [@b] [overall\|friendly\|tournament]` / `+cmp` | Two players side by side; the better figure of each row is marked |
+| `+compare @a [@b] [overall\|friendly\|tournament\|classic\|multi]` / `+cmp` | Two players side by side; the better figure of each row is marked |
 | `+matchlog [@user]` / `+ml` | Recent matches |
 | `+analysis [@player] [bat\|bowl] [match]` / `+an` | Input analysis (§6a) |
-| `+lb <category> [server]` | The overall leaderboard: runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm |
+| `+lb <category> [server] [classic\|multi]` | The overall leaderboard: runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm. Add `classic` or `multi` for one mode |
 | `+tlb <category> [server]` | The tournament leaderboard: every tournament match, all tournaments combined (no coins) |
 | `+setdesc <text>` | Profile description |
 | `+exportprofile` | Download your profile (HandCricket JSON format) |
@@ -400,8 +433,12 @@ the prompt arrives. Make sure server DMs are allowed (Server → Privacy Setting
 
 **Can I be in two matches?** No — your DM picks would be ambiguous. Leave or finish the first one.
 
-**Why didn't our last player bat?** An innings ends when one batter is left without a partner
-(the "last man" rule). The host can change this in `config.toml` (`last_man_bats`).
+**Why didn't our last player bat?** Your match uses the rule "Innings ends with one batter left" (the
+"last man" rule; the lobby card shows it). The host can change it before the start with
+`+settings last_man_bats 1`. Multiplayer matches start with this rule on.
+
+**In multiplayer, why didn't I get a ball DM?** You're the non-striker. You get a DM after every ball
+telling you what happened; you bat when odd runs or the end of an over bring you on strike.
 
 **We have to stop.** At stumps just leave it. Mid-day, the host, a captain or an organiser can `+pause`.
 Everything is saved. To carry on, `+resume` and both captains press Confirm.

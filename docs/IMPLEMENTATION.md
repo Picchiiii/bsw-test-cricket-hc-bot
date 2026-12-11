@@ -603,3 +603,57 @@ The user-facing list is in `docs/CHANGELOG.md`. This section explains how it wor
   - `test_commands.py`: the settings list;
   - `test_economy.py`: rep batting left out;
   - `test/api_check.js`: `scope=` on the website API.
+
+---
+
+# Update 2.5.0 — multiplayer mode, command packs
+
+- **Modes** (`core/backend/modes.py`): the mode names (`classic`, `multi`), the words players type (`parse`),
+  labels and badges, `MIN_PER_TEAM` (2 for multiplayer), `default_last_man_bats(mode)` (classic:
+  `last_man_bats`, multiplayer: `multi_last_man_bats`), `multi_enabled(bot)` (config and the owner switch) and
+  `set_mode(mi, mode)`. `+create [multi]` and `+mode` (host, lobby only, not tournament matches) call
+  `set_mode`; `run_start` / `start_problems` (`commands/match.py`) check the team size and the switch.
+- **State** (`instance.py`): `mode`, `non_striker`, `non_striker_stats`, `non_striker_zeros`, `partnership`
+  (`{runs, balls}`) and `partnerships` (ended this innings). All are saved; a state without them loads as
+  classic. `curr_batsman` is always the batter **on strike**, so everything that asks "who faces the ball"
+  is unchanged. `mi.is_multi` and `mi.at_crease()` are the helpers.
+- **Engine** (`game.py`), all guarded by `mi.is_multi`:
+  - `ensure_openers` → `fill_non_striker()` asks the batting captain for the second opener.
+  - `get_eligible_batsmen` leaves out both batters at the crease.
+  - `swap_strike()` swaps the batter, their per-over stats (DM timeline) and their dot count. `resolve_ball`
+    calls it after odd credited runs (after `check_rep_cap`, so a replacement after a rep retirement takes the
+    far end), and `complete_over` calls it at the end of every over.
+  - `bring_in_next_batter()` = `promote_next_batsman()`, else `bat_on_alone()` (the non-striker takes strike
+    alone when nobody can come in but the innings isn't over: `last_man_bats` on).
+  - `close_partnership()` before the striker leaves (wicket, rep cap, AFK retirement); `add_partnership()` in
+    `add_score`, the dismissals and `handle_noball`. `partnership_rows()` is in every innings card.
+  - `dm_partner(text)` tells the non-striker about each ball, no-ball and wicket. `_send_ball_dms` adds a
+    strike note (odd runs XOR end of the over) to the striker's DM.
+  - The scoreboard (`_batter_line`), prompts, over summary, squads, substitutions (`apply_substitution` for
+    the non-striker) and the result embed show both batters.
+- **Stats**: `matches.mode` (migration in `db.py`, written by `Store._match_row`), `"mode"` in the public JSON
+  and the match sheet, `"mode"` and `"partnerships"` in innings cards. `economy.totals_sql(tournament, mode)`
+  adds up `player_match_stats` for one mode (old matches = classic) for `+lb … multi` / `+tlb … multi`.
+  `player_stats.lines_for(lines, scope)` gives the `classic` / `multi` scopes of `+stats`, `+compare` and
+  the stats card. The career profile still counts every match. Tournaments have the `match_mode` setting,
+  applied in `TournamentManager.mark_lobby`.
+- **Website**: `api/leaderboard.js` takes `mode=classic|multi` (no coins; an older database without the
+  column gives an empty list); `api/matches.js` and `overview.js` read the mode from the match JSON
+  (`json_extract`), so they work before the column exists. `app.js`: the mode badge, both batters and the
+  partnership on the scoreboard, partnerships under each innings, and **All matches / Classic /
+  Multiplayer** tabs on the leaderboards (`#/leaderboard/<sort>/<mode>`).
+- **New commands** (`commands/live.py`): `+strike` (`crease`, `onstrike`) and `+partnership` (`pship`,
+  `partners`, `partnerships`).
+- **Command packs** (`core/backend/packs.py`): `core/load.py` registers each command module as a pack
+  (`PACKS`) and records which commands it added. A global check (`Packs.check`) raises `CommandDisabled` for
+  a switched-off pack or command unless the author is an owner; `commands/error.py` shows the notice once a
+  minute per person and command. Features (`multiplayer`) are checked where they are used
+  (`modes.multi_enabled`). The switches are stored in `bot_settings` (`bot.disabled`) with an optional
+  `until`; an entry past its time counts as on. Owner packs (`owner`, `admin`, `diagnostics`, `help`) can't
+  be switched off. Commands: `+packs`, `+disable`, `+enable` (`commands/admin.py`).
+- **Tests**: `test_multiplayer.py` (lobby and mode switch, strike rotation by runs and overs, partner DMs,
+  the new batter on strike, the last-batter rule both ways, stats, leaderboards, `+strike`, `+partnership`,
+  save and restore, the tournament setting), `test_packs.py`, and a multiplayer match in
+  `test_website.py` / `test/api_check.js`. The fake Turso server now has a listen queue of 128: with the
+  default of 5, Windows refused some of the website's parallel requests and the website tests failed now and
+  then.

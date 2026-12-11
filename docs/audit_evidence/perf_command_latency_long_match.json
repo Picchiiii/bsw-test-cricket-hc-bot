@@ -1,0 +1,15 @@
+{
+  "balls_in_match": 2700,
+  "median_ms": {
+    "pl": 0.09,
+    "mstats": 0.05,
+    "timeline": 0.95,
+    "po": 3.82,
+    "h2h": 0.61,
+    "comm": 0.03,
+    "squads": 0.05,
+    "scorecard": 0.11,
+    "strike": 0.02,
+    "required": 0.02
+  }
+}

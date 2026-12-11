@@ -44,6 +44,9 @@ def owner(bot: commands.Bot):
             f"`{p}blacklist @user [reason]` • `{p}blacklist list` • `{p}unblacklist @user`"), inline=False)
         e.add_field(name="Maintenance", value=(
             f"`{p}maintenance on [reason]|off` — block new lobbies/matches\n"
+            f"`{p}packs` — command packs and what is switched off\n"
+            f"`{p}disable <pack|feature|command> [30m|2h|1d] [reason]` • `{p}enable <name|all>` — switch commands "
+            f"off for everyone but you (e.g. `{p}disable economy 2h`, `{p}disable multiplayer`)\n"
             f"`{p}botstats` — servers, live matches, uptime, database\n"
             f"`{p}matches` • `{p}dump` • `{p}sync` • `{p}importprofile @user`"), inline=False)
         e.add_field(name="Diagnostics", value=(

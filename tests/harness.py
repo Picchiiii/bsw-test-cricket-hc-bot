@@ -148,10 +148,11 @@ class World:
         return inter
 
     # full lobby → start
-    async def setup_match(self, channel, players_a, players_b, overs=10, days=3, bat_first="A", **settings):
-        """Create a lobby with the given teams, toss, choose, and start. Returns the MatchInstance."""
+    async def setup_match(self, channel, players_a, players_b, overs=10, days=3, bat_first="A", mode=None, **settings):
+        """Create a lobby with the given teams, toss, choose, and start. Returns the MatchInstance.
+        mode="multi" makes a multiplayer match (+create multi)."""
         host = players_a[0]
-        await self.cmd("create", host, channel)
+        await self.cmd("create", host, channel, *([mode] if mode else []))
         mi = self.bot.active_matches[channel.id]
         # join alternately so join_segregate_player builds the intended teams
         order = []

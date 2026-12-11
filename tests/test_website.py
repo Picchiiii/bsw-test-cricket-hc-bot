@@ -29,6 +29,9 @@ async def test_website_api_against_turso():
         b = make_players(w, ["Uday", "Vik", "Wil"], strategy=random_strategy)
         mi = await w.setup_match(ch, a, b, overs=10, days=4)
         await w.finish(mi, timeout=90)
+        # and a short multiplayer match (two batters bat together), for the mode filter and badge
+        multi = await w.setup_match(w.channel(), a, b, overs=2, days=1, mode="multi")
+        await w.finish(multi, timeout=90)
         env = dict(os.environ, TURSO_DATABASE_URL=srv.url, TURSO_AUTH_TOKEN="secret-token")
         out = subprocess.run(["node", "test/api_check.js"], cwd=WEBSITE, env=env, capture_output=True, text=True, timeout=60)
         assert out.returncode == 0, out.stdout + out.stderr

@@ -68,7 +68,7 @@ it always falls to the organiser.
 | Group | Settings |
 |---|---|
 | Format | `format`, `groups`, `rounds`, `qualifiers`, `max_teams` |
-| Match rules | `overs`, `days`, `innings_overs` (-1 = same as overs, 0 = no cap), `follow_on_pct`, `min_declare_overs`, `last_man_bats` |
+| Match rules | `overs`, `days`, `innings_overs` (-1 = same as overs, 0 = no cap), `follow_on_pct`, `min_declare_overs`, `last_man_bats`, `match_mode` (`classic` or `multi`: multiplayer, two batters bat together; each side needs 2 players) |
 | Teams | `min_players` (needed in the lobby to start), `max_players` (a side), `max_squad` |
 | Reps & substitutes | `rep_run_cap` (default 30, 0 = no cap), `rep_can_bowl` (off), `rep_retire_counts_wicket` (on), `max_reps` (per side, 0 = no limit), `allow_subs` (on), `subs_outside_squad` (off — `+tour subs on\|off`), `max_subs` (per side per match, 0 = no limit) |
 | Registration | `team_creation` (open / staff), `team_join` (invite / open / staff), `registration_role` |

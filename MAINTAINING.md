@@ -104,8 +104,11 @@ For every change:
 
 ### Commands
 
-* Register commands in a function `def <group>(bot)` in `core/commands/<group>.py`, and call it from
-  `core/load.py`.
+* Register commands in a function `def <group>(bot)` in `core/commands/<group>.py`, and add it to `PACKS` in
+  `core/load.py`. The pack name is what the owner switches off with `+disable <pack>` (`core/backend/packs.py`);
+  owner-only modules go in `LOCKED` there.
+* Match modes (classic, multiplayer) are defined once in `core/backend/modes.py`. In the engine, `curr_batsman`
+  is always the batter on strike; `mi.is_multi`, `mi.non_striker` and `mi.at_crease()` cover the second batter.
 * **Take `*args` and parse them yourself**, like the existing commands. The fake Discord in the tests has no
   type converters, and keyword-only parameters break there. Keep `Member` objects if a test passes them
   in, and use `core.backend.resolve.find_user` to turn mentions or IDs into users.

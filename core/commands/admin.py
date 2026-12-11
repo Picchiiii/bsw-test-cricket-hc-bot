@@ -175,6 +175,99 @@ def admin(bot: commands.Bot):
         else:
             await ctx.send("✅ Maintenance is **off** — everyone can create and start matches again.")
 
+    # ─────────────────────────────────────────────────────────── command packs
+    def packs_embed(reg) -> discord.Embed:
+        from core.backend.packs import PACK_INFO, FEATURES, LOCKED, human
+        reg.expire()
+        lines = []
+        for pack in reg.commands_in:
+            e = reg.entry("pack", pack)
+            n = len(reg.commands_in[pack])
+            state = "🔒 always on" if pack in LOCKED else ("🔴 **off**" if e else "🟢 on")
+            extra = ""
+            if e:
+                extra = (f" — {e['reason']}" if e.get("reason") else "") + \
+                        (f" • back <t:{int(e['until'])}:R>" if e.get("until") else "")
+            lines.append(f"{state} `{pack}` ({n}) {PACK_INFO.get(pack, '')}{extra}")
+        feats = []
+        for name, what in FEATURES.items():
+            e = reg.entry("feature", name)
+            feats.append(f"{'🔴 **off**' if e else '🟢 on'} `{name}` {what}"
+                         + ((f" — {e['reason']}" if e.get("reason") else "")
+                            + (f" • back <t:{int(e['until'])}:R>" if e.get("until") else "") if e else ""))
+        cmds = [f"🔴 `{P}{name}`" + (f" — {e['reason']}" if e.get("reason") else "")
+                + (f" • back <t:{int(e['until'])}:R>" if e.get("until") else "")
+                for kind, name, e in reg.off_list() if kind == "command"]
+        e = theme.embed("🧩 Command packs", theme.truncate("\n".join(lines), 4000), theme.BLUE,
+                        footer=f"{P}disable <pack|feature|command> [30m|2h|1d] [reason] • {P}enable <name|all>")
+        e.add_field(name="Features", value=theme.truncate("\n".join(feats) or "—"), inline=False)
+        e.add_field(name="Single commands switched off", value=theme.truncate("\n".join(cmds) or "None."), inline=False)
+        e.add_field(name="Who is affected", value="Everyone except the bot owner. Matches already in play carry on, "
+                                                  "but switched-off commands don't work inside them either.",
+                    inline=False)
+        return e
+
+    @bot.command(name="packs", aliases=["pack", "cmdpacks"], hidden=True)
+    @commands.is_owner()
+    async def packs_cmd(ctx: commands.Context, *args):
+        """Owner: every command pack and feature, and what is switched off."""
+        await ctx.send(embed=packs_embed(ctx.bot.packs))
+
+    @bot.command(name="disable", aliases=["switchoff"], hidden=True)
+    @commands.is_owner()
+    async def disable_cmd(ctx: commands.Context, *args):
+        """Owner: disable <pack|feature|command> [30m|2h|1d] [reason]"""
+        from core.backend.packs import parse_duration, human
+        reg = ctx.bot.packs
+        if not args:
+            await ctx.send(f"Usage: `{P}disable <pack|feature|command> [30m|2h|1d] [reason]`, for example "
+                           f"`{P}disable economy 2h fixing coins` or `{P}disable multiplayer`. See `{P}packs`.")
+            return
+        target = reg.resolve(args[0])
+        if target is None:
+            await ctx.send(f"There's no pack, feature or command called `{args[0]}`. See `{P}packs`.")
+            return
+        kind, name = target
+        if reg.locked(kind, name):
+            await ctx.send(f"`{name}` is an owner {'pack' if kind == 'pack' else 'command'} and can't be switched off.")
+            return
+        rest = list(args[1:])
+        seconds = parse_duration(rest[0]) if rest else None
+        if seconds:
+            rest = rest[1:]
+        reason = " ".join(str(x) for x in rest)[:200]
+        await reg.disable(kind, name, reason, by=ctx.author, seconds=seconds)
+        what = {"pack": f"the **{name}** pack ({len(reg.commands_in.get(name, []))} commands)",
+                "feature": f"the **{name}** feature", "command": f"`{P}{name}`"}[kind]
+        running = sum(1 for m in ctx.bot.active_matches.values() if m.game_started and m.phase != "finished")
+        note = (f"\n-# {running} match(es) in play carry on, but these commands don't work in them either."
+                if running and kind != "feature" else "")
+        await ctx.send(f"🔴 Switched off {what}" + (f" for **{human(seconds)}**" if seconds else " until you switch it on")
+                       + (f". Reason: {reason}" if reason else ".") + f" You (the owner) can still use it.{note}\n"
+                       f"-# `{P}enable {name}` switches it back on.")
+
+    @bot.command(name="enable", aliases=["switchon"], hidden=True)
+    @commands.is_owner()
+    async def enable_cmd(ctx: commands.Context, *args):
+        """Owner: enable <pack|feature|command> | enable all"""
+        reg = ctx.bot.packs
+        if not args:
+            await ctx.send(f"Usage: `{P}enable <pack|feature|command>` or `{P}enable all`. See `{P}packs`.")
+            return
+        if str(args[0]).lower() == "all":
+            n = await reg.enable_all()
+            await ctx.send(f"🟢 Everything is switched on again ({n} switch{'es' if n != 1 else ''} cleared).")
+            return
+        target = reg.resolve(args[0])
+        if target is None:
+            await ctx.send(f"There's no pack, feature or command called `{args[0]}`. See `{P}packs`.")
+            return
+        kind, name = target
+        if await reg.enable(kind, name):
+            await ctx.send(f"🟢 `{name}` is switched on again.")
+        else:
+            await ctx.send(f"`{name}` wasn't switched off.")
+
     # ─────────────────────────────────────────────────────────── blacklist
     @bot.command(name="blacklist", aliases=["bl", "block"], hidden=True)
     @commands.is_owner()
@@ -260,5 +353,7 @@ def admin(bot: commands.Bot):
         mod = ctx.bot.moderation
         e.add_field(name="Switches", value=(f"Maintenance **{'ON' if mod.active else 'off'}** • "
                                             f"Blacklisted users **{len(mod.blocked)}** • "
-                                            f"Whitelist **{'on' if ctx.bot.access.enabled else 'off'}**"), inline=False)
+                                            f"Whitelist **{'on' if ctx.bot.access.enabled else 'off'}** • "
+                                            f"Switched off **{len(ctx.bot.packs.off_list()) if getattr(ctx.bot, 'packs', None) else 0}** "
+                                            f"(`{P}packs`)"), inline=False)
         await ctx.send(embed=e)

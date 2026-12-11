@@ -534,6 +534,7 @@ class TournamentManager:
         mi.match_settings["follow_on_pct"] = s["follow_on_pct"]
         mi.match_settings["min_declare_overs"] = s["min_declare_overs"]
         mi.min_declare_overs = s["min_declare_overs"]
+        mi.mode = "multi" if s.get("match_mode") == "multi" else "classic"
         mi.match_settings["last_man_bats"] = bool(s["last_man_bats"])
         mi.match_settings["rep_run_cap"] = int(s.get("rep_run_cap", 30))
         mi.match_settings["rep_can_bowl"] = bool(s.get("rep_can_bowl", False))
@@ -551,7 +552,9 @@ class TournamentManager:
             store_.schedule(mi)
         text = (f"🏆 This lobby is now **{t['name']}** — match `#{fx['number']}` ({logic.stage_label(fx['stage'])}"
                 + (f", Pool {fx['group_name']}" if fx["group_name"] else "") + f"): **{a['name']} v {b['name']}**.\n"
-                f"Rules: **{s['overs']}** overs/day, **{s['days']}** day(s). Only players on these two teams can join, "
+                f"Rules: **{s['overs']}** overs/day, **{s['days']}** day(s)"
+                + (", **👥 multiplayer** (two batters bat together)" if mi.mode == "multi" else "")
+                + f". Only players on these two teams can join, "
                 f"and they are placed in their own team.")
         if removed:
             text += "\nRemoved (not on either roster): " + ", ".join(f"**{m.name}**" for m in removed)

@@ -147,7 +147,7 @@ def squad(bot: commands.Bot):
             f"**{sub.name}**{' (R)' if as_rep else ''} replaces **{out.name}** for **{mi.team_name(side)}** "
             f"(innings {entry['innings']}, over {entry['over']})."), theme.BLUE)
         notes = []
-        if mi.curr_batsman == sub:
+        if mi.curr_batsman == sub or getattr(mi, "non_striker", None) == sub:
             notes.append(f"{sub.mention} takes over at the crease — {out.name} is *retired (substituted)*.")
         if entry.get("bowler_now"):
             if mi.curr_bowler == sub:

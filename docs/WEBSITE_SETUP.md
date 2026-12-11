@@ -69,8 +69,8 @@ does not match `https://<your-site>/api/auth` exactly (check `SITE_URL` if you u
 |---|---|---|
 | `/#/` | everyone | Live matches, **tournaments being played** (progress, MVP), **coming-up fixtures**, latest results, leaders, totals |
 | `/#/results` `/#/match/<id>` | everyone | All results; full scorecards and commentary |
-| `/#/leaderboard/<sort>` | everyone | The **overall leaderboard** (career, every match): runs, wickets, wins, average, **strikerate**, highest, **fifties**, sixes, **fours**, **economy**, **fivefors**, hattricks, potm, coins. API: `/api/leaderboard?sort=runs` |
-| `/#/tournament-leaderboard/<sort>` | everyone | The **tournament leaderboard**: every tournament match in history, all tournaments combined; the same boards except coins. API: `/api/leaderboard?sort=runs&scope=tournament` |
+| `/#/leaderboard/<sort>` | everyone | The **overall leaderboard** (career, every match): runs, wickets, wins, average, **strikerate**, highest, **fifties**, sixes, **fours**, **economy**, **fivefors**, hattricks, potm, coins. API: `/api/leaderboard?sort=runs`. Add `/classic` or `/multi` to the address (`/#/leaderboard/runs/multi`) for one match mode (`&mode=multi`); the page has **All matches / Classic / Multiplayer** tabs |
+| `/#/tournament-leaderboard/<sort>` | everyone | The **tournament leaderboard**: every tournament match in history, all tournaments combined; the same boards except coins. API: `/api/leaderboard?sort=runs&scope=tournament`. Also takes `/classic` or `/multi` |
 | `/#/player/<id>` | everyone | Career figures, **ranking cards**, **friendly v tournament split**, **one line per tournament**, form, recent matches (tagged friendly/tournament) |
 | `/#/guide` | everyone | **Guide**: How to play (step by step), Features, Commands (every public command, searchable; `/#/guide/commands/<name>` opens one) and Rules. Commands and features come from `assets/guide.json` |
 | `/#/rules` (`/#/guide/rules`) | everyone | **Rules**: game rules, AFK, results, reps/subs, tournament rules |

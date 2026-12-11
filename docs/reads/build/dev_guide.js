@@ -176,6 +176,14 @@ doc.code(`Game.start_game() → start_task() → run()
                 declaration / target / all out → end_innings(n)
             offer_follow_on() after innings 2 when eligible
           finalise result → stats, coins, match sheet, tournament hooks, rankings`);
+doc.h2("Match modes: classic and multiplayer (backend/modes.py)");
+doc.bullets([
+  "`modes.py` is the one place modes are defined: `CLASSIC`, `MULTI`, their aliases (`multi`, `mp`, `duo`…), labels, badges, the minimum team size (`MIN_PER_TEAM`: 1 and 2) and `default_last_man_bats(mode)` (config `last_man_bats` / `multi_last_man_bats`). `multi_enabled(bot)` checks `[game] multi_enabled` and the `multiplayer` feature switch.",
+  "`MatchInstance.mode` is saved in the state; an old state without it loads as classic. `mi.is_multi`, `mi.non_striker` and `mi.at_crease()` cover the second batter. **`curr_batsman` is always the batter on strike**, so the classic code paths are unchanged.",
+  "Strike swaps (`Game.swap_strike`) after an odd number of credited runs and at the end of every over; a new batter comes in on strike (`bring_in_next_batter`). With `last_man_bats` on, the non-striker bats on alone (`bat_on_alone`) when nobody can come in.",
+  "Partnerships (`mi.partnership`, `mi.partnerships`) are closed on a wicket, a rep-cap retirement or an AFK retirement and shown on the scoreboard, the innings card, `+partnership` and the website.",
+  "The non-striker gets an **At the other end** DM for every ball (`dm_partner`). Stats are stored per match in `matches.mode` (migration) and `data.mode`; leaderboards and `+stats` filter on it.",
+]);
 doc.h2("Resolving a ball");
 doc.bullets([
   "Same number: out, the bowler gets the wicket (unless the pick was the batter's fifth dot of the over: out, but not a bowler's wicket).",
@@ -284,7 +292,7 @@ doc.bullets([
 doc.h1("9. Stats, profiles and coins");
 doc.bullets([
   "`economy/profiles.py`: profiles, coins and match recording. Profile columns use the HandCricket bot's names (`matches_played`, `runs`, `wickets`, `batting_average` = runs / wickets_lost, `match_log`…), so `+exportprofile` and the owner's `+importprofile` work with HandCricket JSON.",
-  "`ui/player_stats.py`: the scopes **Overall** (the profile), **Friendly** and **Tournament** (from `player_match_stats` joined to `matches.tournament_id`, added up with `tournament.logic.aggregate_players()`), **Per tournament** and **Past matches**. `StatsView` switches with buttons; its **Image** button calls `card_file()`, which renders `ui/stats_image.render_stats_card()` in a worker thread.",
+  "`ui/player_stats.py`: the scopes **Overall** (the profile), **Friendly**, **Tournament**, **Classic** and **Multiplayer** (from `player_match_stats` joined to `matches.tournament_id`, added up with `tournament.logic.aggregate_players()`), **Per tournament** and **Past matches**. `StatsView` switches with buttons; its **Image** button calls `card_file()`, which renders `ui/stats_image.render_stats_card()` in a worker thread.",
   "`aggregate_player()` skips the **batting** of a representative (`rep` on the batting row): a rep's runs count for the team and the scorecard, but not for their profile, coins, `player_match_stats`, leaderboards or rankings. Their bowling still counts. Old records are not recomputed.",
   "Leaderboards (`commands/economy.py`, website `api/leaderboard.js`): **overall** (`+lb`, `#/leaderboard`) sorts `profiles`; **tournament** (`+tlb`, `#/tournament-leaderboard`) sorts the same column names from a SQL sum over `player_match_stats` joined to `matches` with a `tournament_id` (`TOURNAMENT_TOTALS_SQL` / `TOURNAMENT_TOTALS`). There is no tournament coins board.",
   "`economy/settings.py`: amounts and switches the owner can change live (`+eco config`), stored in `bot_settings` with config.toml as defaults.",
@@ -340,6 +348,7 @@ doc.h1("12. Access, permissions and moderation");
 doc.bullets([
   "**Whitelist** (`backend/access.py`, `[access]`): with `whitelist_enabled`, only servers allowed with `+server allow` can use the bot. Optional expiry, owner DM on join, `leave_unlisted`.",
   "**Moderation** (`backend/moderation.py`): the user blacklist (`user_blacklist`) as a global command check, and maintenance mode (`bot_settings['bot.maintenance']`) which blocks new lobbies and starts for everyone but the owner.",
+  "**Command packs** (`backend/packs.py`): every command module is a pack (`PACKS` in `load.py`). The owner switches a pack, a single command or a feature (`multiplayer`) off with `+disable <name> [time] [reason]` and on with `+enable`, listed by `+packs`. Switches are stored in `bot_settings['bot.disabled']` with an optional expiry; a global check raises `CommandDisabled` for everyone but the owner. `owner`, `admin`, `diagnostics` and `help` are locked.",
   "**Prefixes** (`backend/prefixes.py`): `bot.command_prefix` returns the mentions, the global `config.prefix` and the server's own prefix from `guild_prefixes` (longest first). Server admins change it with `+prefix` (`commands/server.py`).",
   "**Permissions** (`backend/permissions.py`): `can_control` (host or captain: the toss), `can_pause`, `can_resume`, `can_set_next`. Tournament permissions in `tournament/manager.py`. Never copy a check: call these.",
   "**Owner** IDs: `owner_ids` in config.toml plus `OWNER_IDS` in .env; empty means the Discord application's owner. Owner commands use `@commands.is_owner()` and `hidden=True`.",

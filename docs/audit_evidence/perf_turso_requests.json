@@ -1,0 +1,6 @@
+{
+  "balls": 48,
+  "http_requests_whole_match": 27,
+  "requests_per_ball": 0.56,
+  "match_wall_s": 1.52
+}

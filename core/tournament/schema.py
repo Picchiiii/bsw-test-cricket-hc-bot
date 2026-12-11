@@ -42,6 +42,10 @@ SETTINGS: dict[str, dict] = {
                               help="Overs that must be bowled before a captain may declare"),
     "last_man_bats": dict(type="bool", default=False, group="Match rules", label="Last batter bats alone",
                           help="On: the innings ends only when every batter is out"),
+    "match_mode": dict(type="choice", default="classic", choices=["classic", "multi"], group="Match rules",
+                       label="Match mode",
+                       help="classic = one batter at a time, multi = multiplayer: two batters bat together "
+                            "(each side needs at least 2 players)"),
     # ── teams
     "min_players": dict(type="int", default=2, min=1, max=11, group="Teams", label="Minimum players to play",
                         help="Players each side needs in the lobby before a tournament match can start"),

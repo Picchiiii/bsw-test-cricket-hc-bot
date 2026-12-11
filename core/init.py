@@ -7,6 +7,7 @@ from discord import app_commands
 
 from core.backend import access as access_control
 from core.backend import moderation
+from core.backend import packs as command_packs
 from core.backend import telemetry
 from core.backend import prefixes
 from core.backend.turso.db import get_database
@@ -69,6 +70,7 @@ def create_bot(token: str, prefix: str, db=None):
     bot._restored = False
     access_control.install(bot)          # server whitelist (bot.access) + global command check
     moderation.install(bot)              # user blacklist + maintenance mode (bot.moderation / bot.maintenance)
+    command_packs.install(bot)           # owner switches for command packs / commands / features (bot.packs)
     bot.started_at = time.time()
     telemetry.install(bot)               # bot.telemetry / bot.report_error: webhooks, logs, status page
     tournament_manager.install(bot)      # bot.tournaments
@@ -86,6 +88,7 @@ def create_bot(token: str, prefix: str, db=None):
         logger.info("Database and tables initialized")
         await bot.access.load()
         await bot.moderation.load()
+        await bot.packs.load()
         await bot.prefixes.load()
         await eco_settings.load(bot.db)
         await bot.tournaments.publish_schema()

@@ -69,6 +69,10 @@ def build_public(mi) -> dict:
                        "runs": bowl_row["runs_given"], "overs": theme.overs_str(bowl_row["balls_given"]),
                        "no_balls": bowl_row.get("no_balls", 0)} if bowl and bowl_row else None,
             "this_over": [e for e in _current_over(game)],
+            "non_striker": (lambda ns, r: {"id": str(ns.id), "name": ns.name, "runs": r["runs"], "balls": r["balls"],
+                                           "fours": r["fours"], "sixes": r["sixes"]} if ns and r else None)(
+                getattr(mi, "non_striker", None), game.row(mi.non_striker) if getattr(mi, "non_striker", None) else None),
+            "partnership": dict(getattr(mi, "partnership", None) or {}) if getattr(mi, "mode", "classic") == "multi" else None,
             "on_deck_batter": mi.nxt_batsman.name if mi.nxt_batsman else None,
             "next_bowler": mi.nxt_bowler.name if mi.nxt_bowler else None,
             "overs_left_today": max(0, mi.overs_per_day - mi.overs_in_the_day),
@@ -91,6 +95,7 @@ def build_public(mi) -> dict:
 
     return {
         "match_id": mi.match_id,
+        "mode": getattr(mi, "mode", None) or "classic",
         "status": status,
         "phase": mi.phase,
         "paused": mi.paused,
@@ -179,12 +184,13 @@ class Store:
         return (
             "INSERT INTO matches (match_id, guild_id, guild_name, channel_id, channel_name, host_id, host_name, team_a, team_b, "
             "status, result_text, winner, summary, innings_no, day, overs_per_day, days, data, started_at, updated_at, ended_at, "
-            "tournament_id, fixture_id) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "tournament_id, fixture_id, mode) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(match_id) DO UPDATE SET status=excluded.status, result_text=excluded.result_text, "
             "winner=excluded.winner, summary=excluded.summary, innings_no=excluded.innings_no, day=excluded.day, "
             "team_a=excluded.team_a, team_b=excluded.team_b, data=excluded.data, updated_at=excluded.updated_at, "
-            "ended_at=excluded.ended_at, tournament_id=excluded.tournament_id, fixture_id=excluded.fixture_id",
+            "ended_at=excluded.ended_at, tournament_id=excluded.tournament_id, fixture_id=excluded.fixture_id, "
+            "mode=excluded.mode",
             [mi.match_id, str(mi.guild.id) if mi.guild else None, getattr(mi.guild, "name", None),
              str(mi.channel.id), getattr(mi.channel, "name", None), str(mi.host.id), mi.host.name,
              mi.team_settings['Team A name'], mi.team_settings['Team B name'], public["status"],
@@ -193,7 +199,8 @@ class Store:
              mi.overs_per_day, mi.match_settings.get('days'), json.dumps(public, default=str),
              int(mi.started_at or mi.created_at), _now(), int(mi.ended_at) if mi.ended_at else None,
              (mi.tournament or {}).get("id") if getattr(mi, "tournament", None) else None,
-             (mi.tournament or {}).get("fixture_id") if getattr(mi, "tournament", None) else None],
+             (mi.tournament or {}).get("fixture_id") if getattr(mi, "tournament", None) else None,
+             getattr(mi, "mode", None) or "classic"],
         )
 
     # ------------------------------------------------------------- writer

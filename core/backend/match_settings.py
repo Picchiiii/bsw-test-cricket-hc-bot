@@ -7,6 +7,7 @@ import logging
 
 from core.config import config
 from core.ui import theme
+from core.backend import modes
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +44,8 @@ def current(mi, key: str) -> tuple[str, int]:
 def settings_embed(mi):
     e = theme.embed("⚙️ Match settings", (
         "The host can press **⚙️ Change a setting** below, pick a setting and type the new value.\n"
-        f"Or type `{config.prefix}settings <name> <value>`, for example `{config.prefix}settings rep_run_cap 50`."),
+        f"Or type `{config.prefix}settings <name> <value>`, for example `{config.prefix}settings rep_run_cap 50`.\n"
+        f"Mode: **{modes.badge(modes.mode_of(mi))}** (`{config.prefix}mode classic|multi`)"),
         theme.BLUE)
     for k, (desc, lo, hi) in SETTINGS.items():
         e.add_field(name=f"{k} = {current(mi, k)[0]}", value=f"{desc} ({lo}-{hi})", inline=False)

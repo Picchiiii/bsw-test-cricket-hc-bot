@@ -35,6 +35,13 @@ def _encode_val(v):
     return {"type": "text", "value": str(v)}
 
 
+class _Server(ThreadingHTTPServer):
+    # The website sends several queries at once (Promise.all). With Python's default listen queue of 5,
+    # Windows refuses the extra connections (ECONNREFUSED -> "fetch failed"), which made the website tests flaky.
+    request_queue_size = 128
+    daemon_threads = True
+
+
 class HranaServer:
     def __init__(self, token="secret-token"):
         self.token = token
@@ -72,7 +79,7 @@ class HranaServer:
                 self.send_response(204)
                 self.end_headers()
 
-        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.httpd = _Server(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}"
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
 

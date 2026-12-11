@@ -11,6 +11,7 @@ from core.backend.dropdown.player_select import PlayerView
 from core.backend.checks import GameChecks
 from core.backend.views.utilites_view import ChannelLinkView
 from core.backend import cpu as cpu_mod
+from core.backend import modes
 from core.backend.cpu import is_cpu
 from core.config import config
 from core.ui import theme
@@ -137,13 +138,12 @@ class Game:
         bat_line = "To be selected"
         bowl_line = "To be selected"
         if bat is not None:
-            r = self.row(bat) or {}
-            runs, balls = r.get("runs", 0), r.get("balls", 0)
-            tag = " (R)" if mi.is_rep(bat) else ""
-            cap = self.rep_cap_for(bat)
-            cap_txt = f" | rep cap {runs}/{cap}" if cap else ""
-            bat_line = (f"{ANSI_BOLD_WHITE}{bat.name}{tag}{ANSI_RESET}\n"
-                        f"{runs}({balls}) | {theme.strike_rate(runs, balls):.2f} SR{cap_txt}")
+            bat_line = self._batter_line(bat, striker=mi.is_multi)
+            if mi.is_multi:
+                if mi.non_striker is not None:
+                    bat_line += "\n" + self._batter_line(mi.non_striker, striker=False, mark=False)
+                else:
+                    bat_line += "\n(batting alone)"
         if bowl is not None:
             r = self.row(bowl) or {}
             rg, bg, w = r.get("runs_given", 0), r.get("balls_given", 0), r.get("wickets", 0)
@@ -153,9 +153,12 @@ class Game:
         description = (
             f"**{mi.team_settings['Team A name']} v/s {mi.team_settings['Team B name']}**\n"
             f"**Day {mi.crr_day} | Innings {mi.innings}**\n{self.compute_scorecard()}\n\n"
-            f"`Batter`\n```ansi\n{bat_line}```\n`Bowler`\n```ansi\n{bowl_line}```\n"
+            f"`{'Batters' if mi.is_multi else 'Batter'}`\n```ansi\n{bat_line}```\n`Bowler`\n```ansi\n{bowl_line}```\n"
         )
-        embed = discord.Embed(title=f"{theme.STADIUM} MATCH SUMMARY",
+        if mi.is_multi and bat is not None:
+            p = mi.partnership
+            description += f"-# 🤝 Partnership: **{p.get('runs', 0)}** ({p.get('balls', 0)} balls)\n"
+        embed = discord.Embed(title=f"{theme.STADIUM} MATCH SUMMARY" + (" — 👥 MULTIPLAYER" if mi.is_multi else ""),
                               description=theme.truncate(description, 4000),
                               color=theme.CREAM)
         this_over = self.format_over_timeline()
@@ -178,6 +181,18 @@ class Game:
         if url:
             embed.url = url
         return embed
+
+    def _batter_line(self, bat, striker: bool, mark: bool = True) -> str:
+        """One batter on the live scoreboard. In multiplayer the striker has a * after the name."""
+        mi = self.mi
+        r = self.row(bat) or {}
+        runs, balls = r.get("runs", 0), r.get("balls", 0)
+        tag = " (R)" if mi.is_rep(bat) else ""
+        star = "*" if (striker and mark) else ""
+        cap = self.rep_cap_for(bat)
+        cap_txt = f" | rep cap {runs}/{cap}" if cap else ""
+        return (f"{ANSI_BOLD_WHITE}{bat.name}{star}{tag}{ANSI_RESET}\n"
+                f"{runs}({balls}) | {theme.strike_rate(runs, balls):.2f} SR{cap_txt}")
 
     def _flat_timeline(self):
         entries = []
@@ -455,6 +470,11 @@ class Game:
         mi.current_batter_stats = fresh_batter_stats()
         mi.current_bowler_stats = fresh_bowler_stats()
         mi.curr_batsman = mi.nxt_batsman = None
+        mi.non_striker = None
+        mi.non_striker_stats = fresh_batter_stats()
+        mi.non_striker_zeros = 0
+        mi.partnership = {"runs": 0, "balls": 0}
+        mi.partnerships = []
         mi.curr_bowler = mi.nxt_bowler = None
         mi.last_over_bowler = None
         mi.last_wicket = None
@@ -570,6 +590,10 @@ class Game:
             e.add_field(name="🎯 Target", value=f"**{mi.target}** runs to win", inline=False)
         elif innings_no >= 2:
             e.add_field(name="Match so far", value=self.main_score_calc() or "—", inline=False)
+        if mi.is_multi:
+            e.add_field(name="👥 Multiplayer", value="Two batters bat together: odd runs and the end of an over swap "
+                                                    "the strike. The batting captain picks **two** openers.",
+                        inline=False)
         e.set_footer(text=theme.footer_text("Captains: pick your openers below"))
         await self.send(embed=e)
 
@@ -684,7 +708,7 @@ class Game:
                 status = "retired not out (rep limit)"
             elif r.get("retired") == "afk":
                 status = "retired not out (AFK)"
-            elif mi.curr_batsman is not None and mi.curr_batsman.id == pid and mi.phase == "innings":
+            elif mi.phase == "innings" and any(p.id == pid for p in mi.at_crease()):
                 status = "batting"
             else:
                 status = "not out"
@@ -730,7 +754,21 @@ class Game:
             "substitutions": [dict(x) for x in getattr(mi, "substitutions", [])
                               if x.get("phase") == "match" and x.get("innings") == mi.innings],
             "timeline": [e for e in self._flat_timeline()][-60:],
+            "mode": modes.mode_of(mi),
+            "partnerships": self.partnership_rows() if mi.is_multi else [],
         }
+
+    def partnership_rows(self) -> list[dict]:
+        """This innings' partnerships (multiplayer), the unbroken one last."""
+        mi = self.mi
+        rows = [dict(p) for p in mi.partnerships]
+        if mi.curr_batsman is not None and mi.phase == "innings":
+            names = [p.name for p in mi.at_crease()]
+            if mi.partnership.get("balls") or mi.partnership.get("runs") or len(names) == 2:
+                rows.append({"a": names[0], "b": names[1] if len(names) > 1 else None,
+                             "runs": mi.partnership.get("runs", 0), "balls": mi.partnership.get("balls", 0),
+                             "wicket": len(mi.partnerships) + 1, "unbroken": True})
+        return rows
 
     @staticmethod
     def _row_flags(r: dict) -> dict:
@@ -956,9 +994,9 @@ class Game:
         retired AFK (the captain can send them back)."""
         mi = self.mi
         rows = self.teams[mi.batting_turn]
-        cur = mi.curr_batsman.id if mi.curr_batsman else None
+        in_now = {p.id for p in mi.at_crease()}
         ok = {pid: r for pid, r in rows.items()
-              if isinstance(pid, int) and not r["is_out"] and pid != cur
+              if isinstance(pid, int) and not r["is_out"] and pid not in in_now
               and (pid not in mi.batting_order or r.get("retired") == "afk")
               and not r.get("subbed_out") and mi.member(pid) is not None}
         fresh = {pid: r for pid, r in ok.items() if r.get("retired") != "afk"}
@@ -1077,13 +1115,117 @@ class Game:
             self.send_next_batsman()
         if mi.curr_bowler is None:
             self.send_next_bowler()
-        embed = discord.Embed(
-            title=f"Innings {mi.innings} — openers",
-            description=f"First batter is {mi.curr_batsman.mention}\n\nFirst bowler is {mi.curr_bowler.mention}",
-            color=theme.BLUE,
-        )
-        embed.set_footer(text=theme.footer_text("Start sending your actions in my DMs (0-6)"))
-        await self.send(content=f"{mi.curr_batsman.mention} {mi.curr_bowler.mention}", embed=embed)
+        await self.fill_non_striker()
+        if mi.is_multi and mi.non_striker is not None:
+            desc = (f"On strike: {mi.curr_batsman.mention}\nNon-striker: {mi.non_striker.mention}\n\n"
+                    f"First bowler is {mi.curr_bowler.mention}")
+        else:
+            desc = f"First batter is {mi.curr_batsman.mention}\n\nFirst bowler is {mi.curr_bowler.mention}"
+        embed = discord.Embed(title=f"Innings {mi.innings} — openers", description=desc, color=theme.BLUE)
+        embed.set_footer(text=theme.footer_text(
+            "Start sending your actions in my DMs (0-6)"
+            + (" • odd runs and the end of an over swap the strike" if mi.is_multi else "")))
+        names = " ".join(p.mention for p in mi.at_crease() + [mi.curr_bowler])
+        await self.send(content=names, embed=embed)
+
+    async def fill_non_striker(self):
+        """Multiplayer: the batting captain picks the second batter (the non-striker), or the next player in the
+        list comes in. Does nothing in classic mode, when someone is already there, or when nobody is left."""
+        mi = self.mi
+        if not mi.is_multi or mi.non_striker is not None or mi.curr_batsman is None:
+            return
+        eligible = self.get_eligible_batsmen()
+        if not eligible:
+            return
+        if mi.nxt_batsman is None or mi.nxt_batsman.id not in eligible:
+            mi.nxt_batsman = None
+            captain = self.captains[mi.batting_turn]
+            view = await self._send_selection(
+                "batsman", eligible, on_deck=False,
+                text=(f"{captain.mention if captain else ''} pick the batter who opens with "
+                      f"**{mi.curr_batsman.name}** (they start at the non-striker's end):"))
+            if view is not None:
+                await view.wait_done()
+                mi.pending_views.pop("batsman", None)
+        pick = mi.nxt_batsman if (mi.nxt_batsman is not None and mi.nxt_batsman.id in eligible) else None
+        mi.non_striker = pick or mi.member(next(iter(eligible)))
+        mi.nxt_batsman = None
+        mi.non_striker_stats = fresh_batter_stats()
+        mi.non_striker_zeros = 0
+        mi.partnership = {"runs": 0, "balls": 0}
+        if mi.non_striker.id not in mi.batting_order:
+            mi.batting_order.append(mi.non_striker.id)
+        r = self.row(mi.non_striker)
+        if r is not None:
+            r["batted"] = True
+            if r.get("retired") == "afk":
+                r["retired"] = None
+
+    # ------------------------------------------------------------ multiplayer: strike and partnerships
+    def swap_strike(self) -> bool:
+        """Multiplayer: the batters change ends (odd runs, end of an over). Each keeps their own dots and
+        DM timeline. False when there is nobody at the other end."""
+        mi = self.mi
+        if not mi.is_multi or mi.non_striker is None or mi.curr_batsman is None:
+            return False
+        mi.curr_batsman, mi.non_striker = mi.non_striker, mi.curr_batsman
+        mi.current_batter_stats, mi.non_striker_stats = mi.non_striker_stats, mi.current_batter_stats
+        mi.zeros_by_batsman, mi.non_striker_zeros = mi.non_striker_zeros, mi.zeros_by_batsman
+        return True
+
+    def close_partnership(self):
+        """The striker is leaving (out or retired): the partnership ends."""
+        mi = self.mi
+        if not mi.is_multi or mi.curr_batsman is None:
+            return
+        mi.partnerships.append({"a": mi.curr_batsman.name, "b": mi.non_striker.name if mi.non_striker else None,
+                                "runs": mi.partnership.get("runs", 0), "balls": mi.partnership.get("balls", 0),
+                                "wicket": len(mi.partnerships) + 1})
+        mi.partnership = {"runs": 0, "balls": 0}
+
+    def add_partnership(self, runs: int, ball: bool):
+        if self.mi.is_multi:
+            self.mi.partnership["runs"] = self.mi.partnership.get("runs", 0) + runs
+            self.mi.partnership["balls"] = self.mi.partnership.get("balls", 0) + int(ball)
+
+    async def dm_partner(self, text: str, color=None):
+        """Multiplayer: tell the batter at the other end what just happened."""
+        mi = self.mi
+        if not mi.is_multi or mi.non_striker is None or is_cpu(mi.non_striker):
+            return
+        e = discord.Embed(title="🤝 At the other end", description=f"{text}\n\n{self.situation_text()}",
+                          color=color or theme.CREAM)
+        p = mi.partnership
+        e.set_footer(text=f"Partnership {p.get('runs', 0)} ({p.get('balls', 0)} balls)")
+        await self.safe_dm(mi.non_striker, embed=e)
+
+    async def bat_on_alone(self) -> bool:
+        """Multiplayer, last batter: nobody can come in, so the non-striker takes strike and bats alone."""
+        mi = self.mi
+        if not mi.is_multi or mi.non_striker is None:
+            return False
+        mi.curr_batsman = mi.non_striker
+        mi.current_batter_stats = mi.non_striker_stats
+        mi.zeros_by_batsman = mi.non_striker_zeros
+        mi.non_striker = None
+        mi.non_striker_stats = fresh_batter_stats()
+        mi.non_striker_zeros = 0
+        mi.partnership = {"runs": 0, "balls": 0}
+        self._commentary(f"{mi.curr_batsman.name} is the last batter and bats on alone.")
+        await self.send(f"{theme.BAT} Nobody else can bat: **{mi.curr_batsman.name}** bats on **alone** "
+                        f"and faces every ball (last batter rule).")
+        await self.safe_dm(mi.curr_batsman, embed=discord.Embed(
+            description="You're the last batter: you bat **alone** now and face every ball.", color=theme.GOLD))
+        return True
+
+    async def bring_in_next_batter(self) -> str | None:
+        """Replace the batter who just left the crease. Returns "new" (a new batter walked out), "alone" (the
+        non-striker bats on alone) or None (nobody could come in)."""
+        if await self.promote_next_batsman():
+            return "new"
+        if await self.bat_on_alone():
+            return "alone"
+        return None
 
     async def queue_on_deck(self):
         """Ask the bowling captain for the next over's bowler without blocking play.
@@ -1194,6 +1336,14 @@ class Game:
         e.add_field(name=f"{theme.BALL} {mi.curr_bowler.name}",
                     value=f"{bowl_row.get('wickets', 0)}-{bowl_row.get('runs_given', 0)} "
                           f"({theme.overs_str(bowl_row.get('balls_given', 0))})", inline=True)
+        if mi.is_multi:
+            if mi.non_striker is not None:
+                ns = self.row(mi.non_striker) or {}
+                e.add_field(name="🤝 Non-striker", value=f"{mi.non_striker.name} {ns.get('runs', 0)} ({ns.get('balls', 0)})"
+                            f"\n-# Partnership {mi.partnership.get('runs', 0)} ({mi.partnership.get('balls', 0)})",
+                            inline=True)
+            else:
+                e.add_field(name="🤝 Non-striker", value="nobody — batting alone", inline=True)
         this_over = self.format_over_timeline()
         if this_over:
             e.add_field(name="This over", value=theme.truncate(this_over), inline=False)
@@ -1357,6 +1507,10 @@ class Game:
             credited = await self.add_score(int(bat_response), int(bowl_response))
             await self._send_ball_dms(credited, bowl_response)
             await self.check_rep_cap()
+            if credited % 2 == 1 and self.swap_strike():
+                # multiplayer: odd runs, the batters have crossed (a new batter after a rep retirement
+                # takes the far end, as in real cricket)
+                self._commentary(f"Strike changes: {mi.curr_batsman.name} is on strike.")
 
     # ------------------------------------------------------------ representatives
     def rep_cap_for(self, player) -> int:
@@ -1416,7 +1570,9 @@ class Game:
         await self.safe_dm(bat, embed=discord.Embed(
             description=f"You reached the rep limit of **{cap}** runs and are {how}. Well batted!", color=theme.GOLD))
         if not all_out:
-            if await self.promote_next_batsman():
+            await self.dm_partner(f"Your partner **{bat.name}** (R) reached the rep limit and is {how.split(' —')[0]}.")
+            self.close_partnership()
+            if await self.bring_in_next_batter() == "new":
                 await self.send(f"{theme.BAT} {mi.curr_batsman.mention} walks out to bat.")
 
     # ------------------------------------------------------------ squads on resume
@@ -1439,7 +1595,9 @@ class Game:
             for p in mi.team(side):
                 role = ""
                 if p == mi.curr_batsman:
-                    role = " 🏏 at the crease"
+                    role = " 🏏 on strike" if mi.is_multi else " 🏏 at the crease"
+                elif p == mi.non_striker:
+                    role = " 🏏 non-striker"
                 elif p == mi.curr_bowler:
                     role = " 🥎 bowling"
                 elif p == mi.nxt_batsman:
@@ -1555,6 +1713,15 @@ class Game:
             rows[sub.id]["batted"] = True
             mi.current_batter_stats = fresh_batter_stats()
             mi.zeros_by_batsman = 0
+        if mi.non_striker == out:
+            out_row = rows.get(out.id)
+            if out_row is not None and not out_row["is_out"]:
+                out_row["retired"] = "substituted"
+            mi.non_striker = sub
+            mi.batting_order.append(sub.id)
+            rows[sub.id]["batted"] = True
+            mi.non_striker_stats = fresh_batter_stats()
+            mi.non_striker_zeros = 0
         if mi.nxt_batsman == out:
             mi.nxt_batsman = None
         if mi.curr_bowler == out:
@@ -1585,9 +1752,15 @@ class Game:
         headline = {0: "Dot ball", 4: "FOUR! 🔥", 6: "SIX! 🚀"}.get(runs, f"{runs} run{'s' if runs != 1 else ''}")
         r = self.row(mi.curr_batsman) or {}
         situation = self.situation_text()
+        strike_note = ""
+        if mi.is_multi and mi.non_striker is not None:
+            swaps = (runs % 2 == 1) != (mi.balls_this_over >= 6)   # odd runs XOR end of the over
+            strike_note = (f"\n🔁 **{mi.non_striker.name}** is on strike next." if swaps
+                           else "\n🏏 You keep the strike.")
         bat_e = discord.Embed(
             description=(f"**{headline}**\nBowler's Last Action: **{bowl_response}**\n"
-                         f"Your Score: **{r.get('runs', 0)} ({r.get('balls', 0)})**\n{self._dm_timeline('batsman')}\n\n{situation}"),
+                         f"Your Score: **{r.get('runs', 0)} ({r.get('balls', 0)})**{strike_note}\n"
+                         f"{self._dm_timeline('batsman')}\n\n{situation}"),
             color=color)
         bowl_e = discord.Embed(
             description=(f"**{headline}**\nBatter's Last Action: **{bat_response}**\n"
@@ -1595,6 +1768,14 @@ class Game:
             color=color)
         await self.safe_dm(mi.curr_batsman, embed=bat_e)
         await self.safe_dm(mi.curr_bowler, embed=bowl_e)
+        if strike_note:
+            swaps = "is on strike next" in strike_note
+            await self.dm_partner(
+                f"**{mi.curr_batsman.name}** — **{headline}** off **{mi.curr_bowler.name}** "
+                f"(picked {bat_response} v {bowl_response}).\n"
+                f"{mi.curr_batsman.name}: **{r.get('runs', 0)} ({r.get('balls', 0)})**\n"
+                + ("🏏 **You're on strike next** — watch for my prompt." if swaps
+                   else "You stay at the non-striker's end."), color)
 
     def _dm_timeline(self, player_type):
         bowler_timeline = self.format_dm_over_timeline("bowler") or "—"
@@ -1644,6 +1825,10 @@ class Game:
             bowl_text += f"\n\nNext batsman is **{next_name}**"
         if not afk:
             await self.safe_dm(mi.curr_bowler, embed=discord.Embed(description=bowl_text, color=theme.GREEN))
+        await self.dm_partner(f"Your partner **{out_player.name}** is out ({bat_row.get('runs', 0)} off "
+                              f"{bat_row.get('balls', 0)}). " + ("That's the end of the innings." if all_out else
+                              "The new batter comes in **on strike**."), theme.RED)
+        self.close_partnership()
 
         embed = discord.Embed(title=title, description=description, color=theme.RED)
         embed.add_field(name=f"{out_player.name}", value=f"╰`{bat_row.get('runs', 0)} ({bat_row.get('balls', 0)})`", inline=True)
@@ -1661,9 +1846,10 @@ class Game:
 
         if not all_out:
             previous_pick = mi.nxt_batsman
-            if await self.promote_next_batsman():
+            if await self.bring_in_next_batter() == "new":
                 if previous_pick is None or previous_pick != mi.curr_batsman:
-                    await self.send(f"{theme.BAT} {mi.curr_batsman.mention} walks out to bat.")
+                    await self.send(f"{theme.BAT} {mi.curr_batsman.mention} walks out to bat"
+                                    + (" — on strike." if mi.is_multi else "."))
 
     def _register_legal_ball_for_bowler(self, wicket: bool):
         r = self.row(self.mi.curr_bowler)
@@ -1684,6 +1870,7 @@ class Game:
         mi = self.mi
         bowl_response = bat_response if bowl_response is None else bowl_response
         mi.log_ball(bat_response, bowl_response, "W")
+        self.add_partnership(0, ball=True)
         mi.wickets += 1
         mi.balls_this_over += 1
         mi.over_wickets += 1
@@ -1725,6 +1912,7 @@ class Game:
         afk = method == "afk_timeout"
         if not afk:                           # an AFK dismissal was already logged as the missed ball
             mi.log_ball(0, bowler_response, "W")
+        self.add_partnership(0, ball=True)
         mi.wickets += 1
         mi.balls_this_over += 1
         mi.over_wickets += 1
@@ -1829,6 +2017,7 @@ class Game:
         await self.safe_dm(player, embed=discord.Embed(
             description=f"You missed **{limit}** balls and have been retired (not out). Your captain can send you back "
                         f"in later — stay active!", color=theme.GOLD))
+        self.close_partnership()
         if await self.promote_next_batsman():
             await self.send(f"{theme.BAT} {mi.curr_batsman.mention} walks out to bat.")
 
@@ -1874,6 +2063,7 @@ class Game:
     async def handle_noball(self, bat_response=None):
         mi = self.mi
         mi.log_ball(bat_response, 0, "NB")
+        self.add_partnership(1, ball=False)
         mi.score += 1
         mi.extras += 1
         mi.over_runs += 1
@@ -1896,6 +2086,8 @@ class Game:
             description=f"**{mi.curr_bowler.name} bowled a No Ball. The Ball will be replayed again.**", color=theme.GOLD))
         await self.safe_dm(mi.curr_bowler, embed=discord.Embed(
             description="**You bowled a No Ball by putting 0. The Ball will be replayed again.**", color=theme.GOLD))
+        await self.dm_partner(f"**{mi.curr_bowler.name}** bowled a **No Ball** to {mi.curr_batsman.name}: +1 run, "
+                              f"and the ball is bowled again.", theme.GOLD)
         await self.send(embed=embed)
 
         limit = mi.match_settings.get('max_no_balls_per_over', 0)
@@ -1922,6 +2114,7 @@ class Game:
         mi.log_ball(int(bat_response), int(bowl_response), str(runs))
         mi.score += runs
         mi.over_runs += runs
+        self.add_partnership(runs, ball=True)
         mi.current_batter_stats["runs"] += runs
         mi.current_batter_stats["balls"] += 1
         mi.current_bowler_stats["runs_given"] += runs
@@ -1978,7 +2171,12 @@ class Game:
         mi.over_wickets = 0
         self.add_timeline_entry(OVER_BREAK)
         mi.current_batter_stats["over_timeline"].clear()
+        mi.non_striker_stats["over_timeline"].clear()
+        mi.non_striker_zeros = 0
         mi.last_over_bowler = bowler
+        if self.swap_strike():
+            # multiplayer: the batters change ends for the new over
+            self._commentary(f"End of the over: {mi.curr_batsman.name} is on strike.")
 
         if not live:
             mi.current_bowler_stats = fresh_bowler_stats()
@@ -1990,7 +2188,12 @@ class Game:
             description=f"{over_summary} • **{mi.score}/{mi.wickets}** ({mi.overs}.0)",
             color=theme.BLUE
         )
-        embed.add_field(name=f"{mi.curr_batsman.name}'s Score", value=f"╰`{bat_row.get('runs', 0)} ({bat_row.get('balls', 0)})`", inline=True)
+        embed.add_field(name=f"{mi.curr_batsman.name}'s Score" + (" (on strike)" if mi.non_striker else ""),
+                        value=f"╰`{bat_row.get('runs', 0)} ({bat_row.get('balls', 0)})`", inline=True)
+        if mi.is_multi and mi.non_striker is not None:
+            ns_row = self.row(mi.non_striker) or {}
+            embed.add_field(name=f"{mi.non_striker.name}'s Score",
+                            value=f"╰`{ns_row.get('runs', 0)} ({ns_row.get('balls', 0)})`", inline=True)
         embed.add_field(name=f"{bowler.name}'s Figures",
                         value=f"╰`{bowl_row.get('wickets', 0)} - {bowl_row.get('runs_given', 0)} ({theme.overs_str(bowl_row.get('balls_given', 0))})`",
                         inline=True)
@@ -2075,7 +2278,8 @@ class Game:
             lines.append(f"`{c['team_name']} {theme.ordinal(n)} inns {c['runs']}/{c['wickets']}{'d' if c.get('declared') else ''} "
                          f"({c['overs']}){tag}`")
         e.description = (f"**{mi.team_settings['Team A name']} v/s {mi.team_settings['Team B name']}** • "
-                         f"{mi.crr_day} day{'s' if mi.crr_day != 1 else ''} played\n" + "\n".join(lines))
+                         f"{mi.crr_day} day{'s' if mi.crr_day != 1 else ''} played"
+                         + (f" • {modes.badge(modes.MULTI)}" if mi.is_multi else "") + "\n" + "\n".join(lines))
         if mi.potm:
             name = next((r["name"] for c in mi.innings_scorecards.values() for r in c.get("batting", []) + c.get("bowling", [])
                          if r["id"] == str(mi.potm)), None)

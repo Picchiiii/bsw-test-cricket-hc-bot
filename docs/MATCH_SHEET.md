@@ -21,6 +21,7 @@ Code: `core/backend/match_sheet.py` (`build_match_sheet(mi)` for a match in memo
 | `match_id` | str | The match ID used by `+scorecard <id>`, `+matchsheet <id>` and the website |
 | `url` | str \| null | Website page of the match (when `website_url` is set) |
 | `status` | `completed` \| `abandoned` \| `live` | |
+| `mode` | `classic` \| `multi` | `multi` = multiplayer: two batters bat together. Each innings then has `partnerships`: `[{a, b, runs, balls, wicket, unbroken?}]` (`b` is null for a batter batting alone) |
 | `title` | str | "Team A v Team B" |
 | `tournament` | object \| null | `{id, name, number, stage, group}` for tournament matches |
 | `host` | `{id, name}` | Who created the lobby |

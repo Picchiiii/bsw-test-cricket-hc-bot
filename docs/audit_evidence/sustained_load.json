@@ -1,0 +1,59 @@
+{
+  "waves": [
+    {
+      "wave": 1,
+      "matches_finished_total": 25,
+      "rss_mb": 104.0,
+      "asyncio_tasks": 104,
+      "store._version": 25,
+      "store._written": 25,
+      "store._finished": 25,
+      "store._tasks": 0,
+      "bot.recent_matches": 25
+    },
+    {
+      "wave": 2,
+      "matches_finished_total": 50,
+      "rss_mb": 112.9,
+      "asyncio_tasks": 121,
+      "store._version": 50,
+      "store._written": 50,
+      "store._finished": 50,
+      "store._tasks": 0,
+      "bot.recent_matches": 50
+    },
+    {
+      "wave": 3,
+      "matches_finished_total": 75,
+      "rss_mb": 119.3,
+      "asyncio_tasks": 152,
+      "store._version": 75,
+      "store._written": 75,
+      "store._finished": 75,
+      "store._tasks": 0,
+      "bot.recent_matches": 75
+    },
+    {
+      "wave": 4,
+      "matches_finished_total": 100,
+      "rss_mb": 128.1,
+      "asyncio_tasks": 185,
+      "store._version": 100,
+      "store._written": 100,
+      "store._finished": 100,
+      "store._tasks": 0,
+      "bot.recent_matches": 100
+    }
+  ],
+  "resources": {
+    "wall_s": 192.88,
+    "cpu_s": 216.62,
+    "cpu_pct_of_one_core": 112.3,
+    "rss_start_mb": 97.7,
+    "rss_end_mb": 128.1,
+    "heap_growth_mb": null,
+    "heap_peak_mb": null,
+    "tasks_start": 2,
+    "tasks_end": 185
+  }
+}

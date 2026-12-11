@@ -1,0 +1,67 @@
+balls 353
+         132762143 function calls (132679248 primitive calls) in 43.396 seconds
+
+   Ordered by: internal time
+   List reduced from 1406 to 22 due to restriction <22>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+   682802    4.120    0.000  196.570    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\base_events.py:1909(_run_once)
+ 21085975    3.641    0.000    5.123    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\events.py:127(__lt__)
+  3698438    2.380    0.000   15.819    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\tasks.py:653(sleep)
+  1843872    2.301    0.000   18.924    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\persistence.py:237(flush)
+   683140    1.931    0.000    1.931    0.000 {built-in method _overlapped.GetQueuedCompletionStatus}
+3704730/3704725    1.900    0.000    2.429    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\events.py:36(__init__)
+  3703609    1.689    0.000   83.461    0.000 {method 'run' of '_contextvars.Context' objects}
+  1845554    1.657    0.000    4.748    0.000 {built-in method _heapq.heappop}
+  3703609    1.610    0.000  129.615    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\events.py:86(_run)
+  1845890    1.592    0.000    7.944    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\base_events.py:767(call_at)
+  1845768    1.539    0.000   10.104    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\base_events.py:743(call_later)
+ 21217871    1.499    0.000    1.502    0.000 {built-in method builtins.isinstance}
+  1845890    1.397    0.000    3.732    0.000 {built-in method _heapq.heappush}
+  1846596    1.226    0.000    2.116    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\events.py:155(cancel)
+1858840/1858836    1.124    0.000    2.301    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\base_events.py:814(_call_soon)
+  1845890    0.964    0.000    2.463    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\events.py:111(__init__)
+  1848204    0.872    0.000    1.021    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\base_events.py:447(create_future)
+  1858507    0.814    0.000    3.266    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\base_events.py:785(call_soon)
+  1844771    0.753    0.000    4.956    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\futures.py:311(_set_result_unless_cancelled)
+  1847802    0.747    0.000    3.989    0.000 {function _OverlappedFuture.set_result at 0x00000214F52D76A0}
+   682803    0.673    0.000    6.561    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\windows_events.py:761(_poll)
+7403418/7403414    0.605    0.000    0.605    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\base_events.py:2004(get_debug)
+
+
+
+         132762143 function calls (132679248 primitive calls) in 43.396 seconds
+
+   Ordered by: cumulative time
+   List reduced from 1406 to 427 due to restriction <'core[/\\\\]'>
+   List reduced from 427 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+  1848239    0.424    0.000   22.948    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:417(run)
+  1848039    0.470    0.000   22.264    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:498(play_innings)
+  1843872    0.419    0.000   19.446    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:394(persist_now)
+  1843872    2.301    0.000   18.924    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\persistence.py:237(flush)
+  1386469    0.311    0.000   15.024    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:564(_close_innings)
+   457950    0.119    0.000    5.030    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:893(check_day_end)
+   457558    0.101    0.000    4.909    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:907(call_stumps)
+     29/6    0.001    0.000    4.873    0.812 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\ui\scorecard_image.py:81(render_scorecard)
+      159    0.002    0.000    3.356    0.021 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\turso\db.py:232(do)
+      789    0.015    0.000    1.985    0.003 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\turso\db.py:212(_run)
+  348/288    0.001    0.000    1.051    0.004 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\ui\scorecard_image.py:84(font)
+      578    0.004    0.000    0.197    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\persistence.py:207(schedule)
+      578    0.004    0.000    0.192    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\persistence.py:166(_statements)
+     3674    0.021    0.000    0.184    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:1398(request_ball)
+      440    0.001    0.000    0.171    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:388(persist)
+      233    0.001    0.000    0.118    0.001 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:2316(finalise_result)
+       19    0.000    0.000    0.113    0.006 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:1613(squad_check)
+      508    0.003    0.000    0.102    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\persistence.py:181(_match_row)
+     2118    0.005    0.000    0.087    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:1357(get_players_response)
+     1203    0.001    0.000    0.074    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:1493(resolve_ball)
+       10    0.000    0.000    0.073    0.007 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:2353(match_sheet_file)
+      518    0.012    0.000    0.067    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\persistence.py:29(build_public)
+      862    0.002    0.000    0.055    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:640(refresh_scorecard)
+      431    0.007    0.000    0.043    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:134(generate_scorecard_embed)
+     2824    0.002    0.000    0.043    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:1268(safe_dm)
+
+
+

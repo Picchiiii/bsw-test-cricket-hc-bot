@@ -89,6 +89,7 @@ def sheet_from_public(data: dict) -> dict:
         "match_id": data.get("match_id"),
         "url": f"{config.website_url}/#/match/{data.get('match_id')}" if config.website_url else None,
         "status": data.get("status"),
+        "mode": data.get("mode") or "classic",
         "title": f"{(teams.get('A') or {}).get('name', 'Team A')} v {(teams.get('B') or {}).get('name', 'Team B')}",
         "tournament": data.get("tournament"),
         "host": data.get("host"),

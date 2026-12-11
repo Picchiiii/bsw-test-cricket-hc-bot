@@ -49,6 +49,16 @@ lobby_ttl_minutes = 30
 # false = innings ends when one batter is left (spec "last man standing" rule)
 # true  = the last batter bats alone, innings ends when every batter is out
 last_man_bats = true
+# ── Multiplayer mode (`+create multi`) ──
+# Two batters bat together: odd runs and the end of an over swap the strike, and the batter not on strike gets
+# a DM after every ball. All other rules are the classic ones.
+# last_man_bats for multiplayer matches (the line above is for classic matches):
+#   false = the innings ends when one batter is left (they have nobody to bat with)
+#   true  = the last batter bats on alone
+# Hosts change it per match with `+settings last_man_bats 1` (or 0).
+multi_last_man_bats = false
+# false = nobody can create multiplayer matches (the owner can also switch it off live: `+disable multiplayer`)
+multi_enabled = true
 # Use the bot's custom application emojis (set false to fall back to unicode)
 use_custom_emojis = true
 

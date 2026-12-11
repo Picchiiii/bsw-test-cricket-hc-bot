@@ -4,6 +4,51 @@ The bot's version is in `core/version.py`, and `+botstats` shows it. Each comman
 
 ---
 
+## 2.5.0 — 2026-12-11
+
+### New
+
+- **Multiplayer mode: two batters bat together.** Create one with `+create multi` (or switch a lobby with
+  `+mode multi`; the host only, before the start). Every rule is the classic one, except:
+  - The batting captain picks **two openers**. The first is on strike, the second waits at the other end.
+  - Only the batter **on strike** gets the ball DM. **Odd runs** (1, 3, 5) swap the strike, and so does the
+    **end of every over**.
+  - The batter at the other end gets a DM after every ball, saying what happened and whether they face next.
+  - When a batter is out, the new batter comes in **on strike**.
+  - Each batter has their own dot count for the over (a 5th dot is still out).
+  - **Last batter:** by default the innings ends when one batter is left (they have nobody to bat with). The
+    host can let them bat on alone with `+settings last_man_bats 1`. The starting value comes from
+    `multi_last_man_bats` in `config.toml` (default `false`).
+  - Each team needs at least 2 players.
+
+  The live scoreboard, `+players`, `+squads`, the over summary and the website show both batters (* = on
+  strike) and the partnership. Scorecards list every partnership.
+- **Multiplayer stats everywhere.** Every match now records its mode. Career totals (`+profile`, `+lb`)
+  still count every match, and you can now look at one mode:
+  - `+lb runs multi` / `+lb runs classic`, and the same on `+tlb`.
+  - `+stats multi` / `+stats classic`, or the new **Classic** and **Multiplayer** buttons on `+stats`.
+  - `+compare @a @b multi`.
+  - `+matchlog` and past matches mark multiplayer matches with 👥.
+  - The website shows a **👥 Multiplayer** badge on matches, both batters and partnerships on the match
+    page, and **All matches / Classic / Multiplayer** tabs on the leaderboards.
+  - Tournaments have a new **Match mode** setting (`+tour set match_mode multi`).
+- **New commands:** `+mode` (the two modes, and the host's switch), `+strike` (who is on strike, the
+  non-striker, the bowler and the dots this over) and `+partnership` (`+pship`, every partnership of the
+  innings).
+- **Owner: switch commands off.** `+disable <pack|feature|command> [time] [reason]` switches off a whole
+  group of commands, one command or a feature for everyone except you. For example: `+disable economy 2h
+  fixing coins`, `+disable lb`, `+disable multiplayer`. `+enable <name>` (or `+enable all`) switches it back
+  on, and a time such as `30m`, `2h` or `1d` switches it back on by itself. `+packs` lists every pack and
+  what is off. Players who use a switched-off command are told why (once a minute at most). Owner tools can
+  never be switched off. The switches survive restarts.
+
+### Changes
+
+- The database gets a new `matches.mode` column. **Start the bot once before redeploying the website**, so
+  the column exists.
+
+---
+
 ## 2.4.0 — 2026-12-11
 
 ### New

@@ -74,7 +74,7 @@ def live(bot: commands.Bot):
             return
         game = mi.game
         if side == mi.batting_turn:
-            if player == mi.curr_batsman:
+            if player == mi.curr_batsman or player == mi.non_striker:
                 await ctx.send(f"**{player.name}** is already batting.")
                 return
             eligible = game.get_eligible_batsmen()
@@ -253,3 +253,67 @@ def live(bot: commands.Bot):
         if mi is None:
             return
         await ctx.send(embed=mview.required_embed(mi))
+
+    # ─────────────────────────────────────────────────────────── crease and partnerships
+    @bot.command(name="strike", aliases=["crease", "onstrike"],
+                 help="Who is batting (and who is on strike in multiplayer), who is bowling, and the dots this over.")
+    @commands.guild_only()
+    async def strike(ctx: commands.Context, *args):
+        mi = await need_started(ctx, finished_ok=False)
+        if mi is None:
+            return
+        if mi.phase != "innings" or mi.curr_batsman is None:
+            await ctx.send("Nobody is at the crease right now.")
+            return
+        game = mi.game
+        r = game.row(mi.curr_batsman) or {}
+        lines = [f"{theme.BAT} **{mi.curr_batsman.name}**{' — on strike' if mi.is_multi else ''}: "
+                 f"{r.get('runs', 0)} ({r.get('balls', 0)}) • dots this over {mi.zeros_by_batsman}/4"]
+        if mi.is_multi:
+            if mi.non_striker is not None:
+                n = game.row(mi.non_striker) or {}
+                lines.append(f"{theme.BAT} **{mi.non_striker.name}** — non-striker: {n.get('runs', 0)} ({n.get('balls', 0)})")
+                lines.append(f"🤝 Partnership **{mi.partnership.get('runs', 0)}** ({mi.partnership.get('balls', 0)} balls)")
+            else:
+                lines.append("🤝 Batting alone (last batter)")
+        if mi.curr_bowler is not None:
+            b = game.row(mi.curr_bowler) or {}
+            lines.append(f"{theme.BALL} **{mi.curr_bowler.name}**: {b.get('wickets', 0)}-{b.get('runs_given', 0)} "
+                         f"({theme.overs_str(b.get('balls_given', 0))}) • ball {mi.balls_this_over + 1} of the over")
+        e = theme.embed(f"🏏 At the crease — {mi.team_name(mi.batting_turn)} {mi.score}/{mi.wickets} "
+                        f"({mi.overs}.{mi.balls_this_over})", "\n".join(lines), theme.GREEN,
+                        footer=(f"Odd runs and the end of an over swap the strike • {P}partnership"
+                                if mi.is_multi else f"{P}squads for everyone"))
+        await ctx.send(embed=e)
+
+    @bot.command(name="partnership", aliases=["pship", "partners", "partnerships"],
+                 help="Multiplayer: the current partnership and every partnership of this innings. partnership [innings]")
+    @commands.guild_only()
+    async def partnership(ctx: commands.Context, *args):
+        mi = await need_started(ctx)
+        if mi is None:
+            return
+        if not mi.is_multi:
+            await ctx.send(f"Partnerships are for multiplayer matches (two batters bat together). "
+                           f"Start one with `{P}create multi`.")
+            return
+        want = int(args[0]) if args and str(args[0]).isdigit() else None
+        if want is not None and want != mi.innings or mi.phase != "innings":
+            n = want or max(mi.innings_scorecards or [0])
+            card = mi.innings_scorecards.get(n)
+            if card is None:
+                await ctx.send(f"Innings {n} hasn't been played." if n else "No innings has finished yet.")
+                return
+            rows, team = card.get("partnerships") or [], card.get("team_name", "")
+        else:
+            n, rows, team = mi.innings, mi.game.partnership_rows(), mi.team_name(mi.batting_turn)
+        lines = []
+        for p in rows:
+            pair = p["a"] + (f" & {p['b']}" if p.get("b") else " (alone)")
+            tag = " — *unbroken*" if p.get("unbroken") else ""
+            lines.append(f"`{theme.ordinal(p['wicket']):>4} wkt` **{p['runs']}** ({p['balls']} balls) • {pair}{tag}")
+        best = max(rows, key=lambda p: p["runs"], default=None)
+        e = theme.embed(f"🤝 Partnerships — {team}, innings {n}", "\n".join(lines) or "No partnerships yet.",
+                        theme.BLUE, footer=(f"Best: {best['runs']} for the {theme.ordinal(best['wicket'])} wicket"
+                                            if best else f"{P}partnership <innings> for another innings"))
+        await ctx.send(embed=e)

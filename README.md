@@ -10,6 +10,7 @@ and **owner-controlled economy**, and a website with live scores, tournament pag
 | Area | What it does | Read more |
 |---|---|---|
 | Matches | Lobby → toss → four innings over several days, saved after every ball | `docs/PLAYER_GUIDE.md` |
+| **Multiplayer mode** | `+create multi`: two batters bat together; odd runs and the end of an over swap the strike; the non-striker gets a DM every ball; partnerships; classic and multiplayer stats and leaderboards | `docs/PLAYER_GUIDE.md` §4a |
 | **Reps, subs & CPUs** | Representatives (R) with a run cap (default 30) who can't bowl; substitutes from the squad (bench / tournament roster), even mid-match; CPU players for friendlies | `docs/PLAYER_GUIDE.md` §5a–5c |
 | **Match sheet** | `match_<id>.json` with all public match data, posted after every result (`+matchsheet`) | `docs/MATCH_SHEET.md` |
 | **Tournaments** | One tournament per server: registration, teams, pools, fixtures, table, bracket, roles, stats; PNG pictures of the table, fixtures and bracket; a button panel; creating needs Administrator | `docs/TOURNAMENTS.md` |
@@ -21,10 +22,10 @@ and **owner-controlled economy**, and a website with live scores, tournament pag
 | **Stats** | Overall / friendly / tournament / per-tournament / past matches (`+stats`), **stats picture card**, `+compare` | `docs/COMMANDS.md` §4 |
 | **Rankings & leaderboards** | ICC-style batting / bowling / all-rounder rankings and leaderboards, **overall** (every match) and **tournament** (all tournaments combined) (`+rankings` / `+trank`, `+lb` / `+tlb`, `+myrank`, separate website pages) | `docs/PLAYER_GUIDE.md` (Rankings) |
 | **Webhooks & monitoring** | Error reports with full context, server join/leave and start/stop posts to your channels; quiet terminal; public **status page** and an owner-only **console** (live log, errors, events) on the website | `docs/OWNER_GUIDE.md` §3a |
-| **Owner tools** | `+resetstats`, `+forceend`, `+maintenance`, `+blacklist`, `+botstats`, `+tour takeover` | `docs/OWNER_GUIDE.md` |
+| **Owner tools** | `+resetstats`, `+forceend`, `+maintenance`, `+blacklist`, `+botstats`, `+tour takeover`, **`+disable` / `+enable` / `+packs`** (switch command packs, single commands or multiplayer off for a while) | `docs/OWNER_GUIDE.md` |
 | Every command | Aliases, usage and who may use it | **`docs/COMMANDS.md`**, and the website's **Guide → Commands** |
 | **Guides to read or print** | A Player Guide and a Developer Guide, each as Word and PDF | **`docs/reads/`** |
-| Version history | What changed in each version (now **2.4.0**) | **`docs/CHANGELOG.md`** |
+| Version history | What changed in each version (now **2.5.0**) | **`docs/CHANGELOG.md`** |
 | **Working on the code** | Rules for people and AI assistants changing this project | **`MAINTAINING.md`** |
 | What changed in the code | Every module, table and design decision | `docs/IMPLEMENTATION.md` |
 
@@ -120,13 +121,13 @@ cd tests && python -m pytest -q
 
 | Who | Commands |
 |---|---|
-| Everyone | `+help` • `+create` `+join` `+toss` `+start` … • `+profile` `+lb` `+daily` `+shop` • `+matchsheet` |
-| During a match | `+np @player` (captains) • `+pause` / `+resume` (both captains confirm) • `+mstats` `+timeline` `+po` `+h2h` `+comm` `+squads` `+required` `+pl` |
-| Stats | `+stats [@user] [overall\|friendly\|tournament\|tours\|matches] [image]` • `+rankings` • `+trank` • `+myrank` • `+compare @a @b` • `+matchlog` • `+lb` • `+tlb` |
+| Everyone | `+help` • `+create` (`+create multi`) `+mode` `+join` `+toss` `+start` … • `+profile` `+lb` `+daily` `+shop` • `+matchsheet` |
+| During a match | `+np @player` (captains) • `+pause` / `+resume` (both captains confirm) • `+mstats` `+timeline` `+po` `+h2h` `+comm` `+squads` `+required` `+strike` `+partnership` `+pl` |
+| Stats | `+stats [@user] [overall\|friendly\|tournament\|tours\|matches\|classic\|multi] [image]` • `+rankings` • `+trank` • `+myrank` • `+compare @a @b` • `+matchlog` • `+lb` • `+tlb` |
 | Reps & subs | `+join rep` • `+sub <out> <in> [rep]` (that team's captain or the bot owner, Yes/No check, never the opponent's players) • `+tour subs on\|off` • `+setrep` • `+settings rep_run_cap 30` |
 | CPU players | `+cpu add [A\|B] [n]` • `+cpu remove <name\|all>` (host, friendly lobbies) |
 | Tournaments | `+tour` (overview) • `+tour panel` (buttons) • `+tour table` / `fixtures` / `bracket` (with pictures) • `+tour help` • `+tm <match number>` marks a lobby as a tournament match |
 | Organisers | `+tour create` (Administrator) `set` `open` `start` `schedule` `result` `walkover` `end` … |
-| Bot owner | `+owner` • `+server allow/revoke/extend/list` • `+eco add/remove/set/role/config` • `+resetstats` `+forceend` `+maintenance` `+blacklist` `+botstats` • `+webhooks` `+logs` `+errors` `+error <id>` `+testerror` `+rerank` • `+tour takeover` • `+resume force` |
+| Bot owner | `+owner` • `+server allow/revoke/extend/list` • `+eco add/remove/set/role/config` • `+resetstats` `+forceend` `+maintenance` `+blacklist` `+botstats` • `+packs` `+disable` `+enable` • `+webhooks` `+logs` `+errors` `+error <id>` `+testerror` `+rerank` • `+tour takeover` • `+resume force` |
 
 `+t` was already the toss, so the tournament command is `+tour` (also `+tournament`, `+tn`).

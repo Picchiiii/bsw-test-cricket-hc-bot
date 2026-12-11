@@ -1,0 +1,46 @@
+{
+  "matches": 50,
+  "users": 300,
+  "servers": 3,
+  "balls_played": 1782,
+  "setup_seconds_all_lobbies": 0.14,
+  "setup_ms_per_lobby": 2.8,
+  "play_seconds": 110.38,
+  "balls_per_second": 16.1,
+  "peak_matches_in_play_at_once": 50,
+  "seconds_with_all_matches_in_play": 65.32,
+  "loop_lag": {
+    "samples": 2353,
+    "queue_ms": {
+      "mean_ms": 0.28,
+      "p95_ms": 0.54,
+      "p99_ms": 1.37,
+      "max_ms": 6.87
+    },
+    "timer_late_ms": {
+      "mean_ms": 0.5,
+      "p95_ms": 4.17,
+      "p99_ms": 9.12,
+      "max_ms": 37.11
+    }
+  },
+  "resources": {
+    "wall_s": 110.52,
+    "cpu_s": 129.56,
+    "cpu_pct_of_one_core": 117.2,
+    "rss_start_mb": 68.5,
+    "rss_end_mb": 110.7,
+    "heap_growth_mb": null,
+    "heap_peak_mb": null,
+    "tasks_start": 2,
+    "tasks_end": 123
+  },
+  "errors": [],
+  "problems": [],
+  "store_bookkeeping_entries": {
+    "_version": 50,
+    "_written": 50,
+    "_finished": 50,
+    "_tasks": 0
+  }
+}

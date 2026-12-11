@@ -11,6 +11,7 @@ from core.ui import theme
 from core.backend.views.utilites_view import MatchLinksView
 from core.ui.cards import innings_card_embed, InningsView
 from core.backend.cpu import is_cpu
+from core.backend import modes
 
 logger = logging.getLogger(__name__)
 
@@ -19,10 +20,15 @@ def start_problems(mi) -> list[str]:
     """Rep / CPU rules checked when the host starts the match."""
     problems = []
     s = mi.match_settings
+    need = modes.MIN_PER_TEAM.get(modes.mode_of(mi), 1)
     for side in ("A", "B"):
         team = mi.team(side)
         if not team:
             continue
+        if len(team) < need:
+            problems.append(f"**{mi.team_name(side)}** needs at least {need} players for a "
+                            f"{modes.label(modes.mode_of(mi)).lower()} match (two batters bat together), or switch "
+                            f"with `{config.prefix}mode classic`")
         if not s.get("rep_can_bowl") and all(p in mi.reps for p in team):
             problems.append(f"**{mi.team_name(side)}** has only reps, and reps can't bowl — "
                             f"it needs at least one regular player (or `{config.prefix}settings rep_can_bowl 1`)")
@@ -82,6 +88,9 @@ async def run_start(bot, mi, channel, author) -> str | None:
     maint = getattr(bot, "maintenance", None)
     if maint is not None and maint.active and not await is_bot_owner(bot, author):
         return maint.blocked_text()
+    if modes.is_multi(mi) and not modes.multi_enabled(bot) and not await is_bot_owner(bot, author):
+        return (f"Multiplayer matches are switched off right now. Switch this lobby with "
+                f"`{config.prefix}mode classic` to play a classic match.")
     mi.lobby_lock = True
     await channel.send(f"Starting match! {theme.STADIUM}")
     game = Game(None, mi)

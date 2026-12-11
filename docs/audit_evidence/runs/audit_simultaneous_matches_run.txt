@@ -1,0 +1,131 @@
+......                                                                   [100%]
+=================================== PASSES ====================================
+__________ test_n_simultaneous_matches_complete_and_stay_isolated[1] __________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+__________ test_n_simultaneous_matches_complete_and_stay_isolated[2] __________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+__________ test_n_simultaneous_matches_complete_and_stay_isolated[5] __________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_________ test_n_simultaneous_matches_complete_and_stay_isolated[10] __________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_________ test_n_simultaneous_matches_complete_and_stay_isolated[25] __________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_________ test_n_simultaneous_matches_complete_and_stay_isolated[50] __________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+============================== slowest durations ==============================
+110.66s call     audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[50]
+44.38s call     audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[25]
+13.68s call     audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[10]
+5.25s call     audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[2]
+5.22s call     audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[1]
+3.22s call     audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[5]
+
+(12 durations < 0.005s hidden.  Use -vv to show these durations.)
+=========================== short test summary info ===========================
+PASSED audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[1]
+PASSED audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[2]
+PASSED audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[5]
+PASSED audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[10]
+PASSED audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[25]
+PASSED audit/test_audit_concurrency.py::test_n_simultaneous_matches_complete_and_stay_isolated[50]
+6 passed in 182.59s (0:03:02)
+exit=0

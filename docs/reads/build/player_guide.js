@@ -83,6 +83,18 @@ doc.bullets([
   "it reaches the **innings over limit** (by default the same as the overs per day; `+settings innings_overs <n>`, 0 = no limit);",
   "the side batting fourth reaches the **target**.",
 ]);
+doc.h2("Multiplayer mode");
+doc.p("Create a lobby with `+c multi` (or `+c mp`) for a **multiplayer** Test. The rules are the same as a classic match, but **two batters are at the crease together**:");
+doc.bullets([
+  "The batter **on strike** picks a number in DMs as usual. The other batter is the **non-striker** and waits at the other end.",
+  "An **odd number of runs** (1, 3 or 5) swaps the strike. Strike also swaps at the **end of every over**.",
+  "A **new batter** comes in on strike after a wicket.",
+  "Both batters get DMs: the non-striker sees what happens on every ball (titled **\"At the other end\"**).",
+  "Each team needs **at least 2 players**. The host can switch an open lobby with `+mode multi` or `+mode classic`.",
+  "The last-batter rule also applies. In multiplayer it is **off by default** (the innings ends when only one batter is left); the host can turn it on with `+settings last_man_bats 1`, and then the last batter bats on alone.",
+  "`+strike` shows who is on strike and who is at the other end; `+partnership` shows the current and past partnerships.",
+]);
+doc.p("Multiplayer matches count in your career stats and have their own leaderboards: `+lb runs multi`, `+stats` (**Multiplayer** button), `+cmp @a @b multi`.");
 doc.h2("Declaring");
 doc.p("The **batting captain** can close the innings with `+declare` and then press **Yes**. It is allowed once at least **5 overs** have been bowled in the innings (the host can change this), but never in the 4th innings. It takes effect immediately.");
 doc.h2("The follow-on");
@@ -129,6 +141,7 @@ doc.table(["To do this", "Type"], [
   ["Swap two players between teams", "`+swap @a @b`"],
   ["Remove a player", "`+kick @player`"],
   ["Stop or allow new joiners", "`+ll` / `+ul` (or the **Lock** button)"],
+  ["Switch between classic and multiplayer", "`+mode multi` / `+mode classic`"],
   ["Hand the host role to someone else", "`+ch @player`"],
   ["See or change advanced rules", "`+settings` / `+settings ball_timeout 45`"],
   ["Mark someone as a representative", "`+setrep @player on`"],
@@ -145,7 +158,7 @@ doc.table(["Setting", "What it controls"], [
   ["selection_timeout", "Seconds a captain has to pick a batter or bowler"],
   ["afk_max_strikes", "Missed balls before AFK action"],
   ["max_no_balls_per_over", "Change the bowler after this many no-balls in an over (0 = off)"],
-  ["last_man_bats", "1 = the last batter bats alone; 0 = the innings ends with one batter left"],
+  ["last_man_bats", "1 = the last batter bats alone; 0 = the innings ends with one batter left (multiplayer starts at 0)"],
   ["rep_run_cap", "Most runs a representative can score in an innings (0 = no cap)"],
   ["rep_can_bowl", "1 = representatives may bowl"],
   ["rep_retire_counts_wicket", "1 = a rep reaching the cap is retired out (a wicket); 0 = retired not out"],
@@ -203,6 +216,8 @@ doc.table(["Command", "Shows"], [
   ["+score", "The live scoreboard again"],
   ["+web", "The website link of the match (live score, scorecard, commentary)"],
   ["+pl", "Teams, score, situation, squads and every setting"],
+  ["+strike", "Multiplayer: who is on strike and who is at the other end"],
+  ["+partnership", "Multiplayer: the current and past partnerships"],
   ["+req", "Runs needed, wickets left, overs left today and in the match"],
   ["+xi", "Both XIs: who has batted, who is yet to bat, bowling figures"],
   ["+comm [count]", "The last balls of commentary"],
@@ -217,9 +232,9 @@ doc.table(["Command", "Shows"], [
 doc.h2("Your career stats");
 doc.bullets([
   "`+me` or `+profile @user`: a profile card with matches, wins, runs, wickets, highest score, hat-tricks, ducks, average, coins, title and badges.",
-  "`+stats`: detailed batting, bowling and results. Buttons switch between **Overall**, **Friendly**, **Tournament**, **Per tournament** and **Past matches**. Add `image` or press **🖼️ Image** for a picture card you can share.",
+  "`+stats`: detailed batting, bowling and results. Buttons switch between **Overall**, **Friendly**, **Tournament**, **Classic**, **Multiplayer**, **Per tournament** and **Past matches**. Add `image` or press **🖼️ Image** for a picture card you can share.",
   "`+cmp @a @b`: two players side by side; the better figure in each row is marked.",
-  "`+ml`: your recent matches. `+lb runs`: leaderboards (runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm; add `server` for this server only). `+tlb runs`: the **tournament leaderboard**, which adds up every tournament match in history (no coins board).",
+  "`+ml`: your recent matches. `+lb runs`: leaderboards (runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm; add `server` for this server only, or `classic` / `multi` for one mode). `+tlb runs`: the **tournament leaderboard**, which adds up every tournament match in history (no coins board).",
   "`+setdesc <text>` sets your profile description; `+export` downloads your profile as a file.",
 ]);
 doc.p("Matches shorter than 30 legal balls, abandoned matches and (by default) matches with bot players record no stats.");
@@ -319,6 +334,8 @@ const faq = [
   ["Nothing happens when I type a number.", "Type it in the bot's **DMs**, not the server, and only after the prompt arrives. Make sure DMs from server members are allowed."],
   ["Can I be in two matches at once?", "No. Your DM picks would be ambiguous. Finish or leave the first one."],
   ["Why didn't our last player bat?", "Your match uses the rule \"Innings ends with one batter left\". The lobby card shows it; the host can change it with `+settings last_man_bats 1` before the start."],
+  ["How do I play with two batters at once?", "Create the lobby with `+c multi`, or switch an open lobby with `+mode multi`. Each team needs at least 2 players."],
+  ["A command says it is switched off.", "The bot owner has switched off that command or group for a while (maintenance). Try again later."],
   ["We have to stop.", "At stumps, just leave it. During a day, the host or a captain types `+pause`. Everything is saved. Carry on with `+resume`; both captains confirm."],
   ["Someone left mid-match.", "Their captain brings in a substitute with `+sub @out @in`. Or the host abandons with `+yeet` (nothing is recorded)."],
   ["Our rep stopped batting at 30.", "That's the representative run cap. The host can change it before the start with `+settings rep_run_cap <n>`."],
@@ -342,6 +359,9 @@ doc.table(["Word", "Meaning"], [
   ["Declare", "The batting captain ends their innings early."],
   ["Follow-on", "A team far behind is made to bat again straight away."],
   ["No-ball", "The bowler picked 0: one run, the ball is bowled again, no wicket possible."],
+  ["Multiplayer", "A mode with two batters at the crease; odd runs and the end of an over swap the strike."],
+  ["Striker / non-striker", "The batter who picks the number / the batter waiting at the other end."],
+  ["Partnership", "Runs two batters add together before one of them is out."],
   ["Representative (R)", "A player with a run cap who usually can't bowl, used when a side is short."],
   ["Substitute (sub)", "A player who replaces someone during the match."],
   ["Bot player", "A computer player (Bot 1, Bot 2 …), friendlies only."],

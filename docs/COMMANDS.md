@@ -1,4 +1,4 @@
-# Command reference (v2.4.0)
+# Command reference (v2.5.0)
 
 This page lists every command, with its aliases and who may use it. The global prefix is `+` (set in `config.toml`): it works in every server. A server admin can add the server's own prefix with `+prefix <new>`; both then work there, and so does mentioning the bot.
 `<x>` means required and `[x]` optional. `A|B` means "one of these". You can name a player with a mention, an ID, or (inside a match) their name.
@@ -19,7 +19,8 @@ The bot owner can also do everything a captain or host can.
 
 | Command | Aliases | What it does | Who |
 |---|---|---|---|
-| `+create` | `c` | Open a lobby in this channel. In a server with a running tournament, the bot asks whether it is a tournament match | anyone |
+| `+create [multi]` | `c` | Open a lobby in this channel. `+create multi` makes a **multiplayer** match (two batters bat together). In a server with a running tournament, the bot asks whether it is a tournament match | anyone |
+| `+mode [classic\|multi]` | `gamemode`, `gm` | The two match modes. In a lobby, the host switches it: `+mode multi`. Switching resets `last_man_bats` to that mode's default | anyone to see; host to switch (before the start) |
 | `+join` | `j` | Join the lobby. `+join rep` joins as a representative (R). `+join sub A\|B` waits on a team's bench | anyone |
 | `+leave` | `l` | Leave before the start | player |
 | `+players` | `pl`, `lobby`, `matchinfo`, `mi` | In the lobby: the lobby card and teams. During a match: score, situation, both squads, every setting and a **Match page** button | anyone |
@@ -80,6 +81,8 @@ The card shows the tournament name, match number and stage for tournament fixtur
 | `+commentary [count]` | `comm`, `cm` | The last balls of commentary (default 15, up to 30) | anyone |
 | `+squads` | `xi`, `lineups` | Both XIs: who has batted, who is yet to bat, bowling figures, captains, reps, subs | anyone |
 | `+required` | `req`, `need`, `situation` | Runs needed, wickets left, overs left today and in the match | anyone |
+| `+strike` | `crease`, `onstrike` | Who is batting (in multiplayer: who is on strike and the non-striker, with the partnership), who is bowling, and the dots this over | anyone |
+| `+partnership [innings]` | `pship`, `partners`, `partnerships` | Multiplayer: every partnership of the innings, the unbroken one last | anyone |
 | **Bat** / **Bowl** buttons | | On the live scoreboard: the last 6 inputs of the batter (or bowler) in now — what they picked, what the other player picked, and the result, with the wicket ball marked. Only the person who pressed sees it | anyone |
 
 ## 4. Stats and profile
@@ -87,14 +90,14 @@ The card shows the tournament name, match number and stage for tournament fixtur
 | Command | Aliases | What it does |
 |---|---|---|
 | `+profile [@user]` | `me` | Profile card |
-| `+userstats [@user] [scope] [image]` | `us`, `stats` | Batting, bowling and results. Buttons switch between **Overall** (career), **Friendly**, **Tournament** (all tournaments), **Per tournament** (one line each) and **Past matches**. Scope words: `overall`, `friendly`, `tournament`, `tours`, `matches`. Add `image` (or `card`, `pic`), or press **🖼️ Image**, for a PNG stats card with the player's rankings |
+| `+userstats [@user] [scope] [image]` | `us`, `stats` | Batting, bowling and results. Buttons switch between **Overall** (career), **Friendly**, **Tournament** (all tournaments), **Per tournament** (one line each) and **Past matches**. **Classic** and **Multiplayer**. Scope words: `overall`, `friendly`, `tournament`, `tours`, `matches`, `classic`, `multi`. Add `image` (or `card`, `pic`), or press **🖼️ Image**, for a PNG stats card with the player's rankings |
 | `+rankings [batting\|bowling\|allrounder] [text]` | `ranking`, `ranks`, `icc`, `ratings` | The **overall** ICC-style rankings, from every match, with a PNG table (`text` = no picture). `+rankings how` explains the rating. Kind words: `bat`, `bowl`, `ar`, `all`. Example: `+rankings bowl` |
 | `+trank [batting\|bowling\|allrounder] [text]` | `tournamentrankings`, `trankings`, `tranks`, `ticc` | The **tournament** rankings, from every tournament match in history, all tournaments combined. Example: `+trank ar`. (`+rankings bowl tournament` gives the same table.) |
 | `+myrank [@user]` | `myranking`, `mr`, `rating` | A player's batting, bowling and all-rounder rank, rating, movement, best rating and best rank, in both tables (overall and tournament) |
-| `+compare @a [@b] [overall\|friendly\|tournament]` | `cmp` | Two players side by side. With one mention you are compared with them |
+| `+compare @a [@b] [overall\|friendly\|tournament\|classic\|multi]` | `cmp` | Two players side by side. With one mention you are compared with them |
 | `+matchlog [@user]` | `ml`, `history` | Recent matches |
 | `+analysis [@player] [bat\|bowl] [match]` | `an`, `analyse`, `analyze` | Input analysis: how often they pick each number, runs and outs on each, favourite number, repeats, "after X they pick Y" patterns, style and tips. Looks at their saved matches (the last 50) plus the match in play here; `match` = this match only. Two pages: batting and bowling. Example: `+an @Sam bowl` |
-| `+leaderboard [category] [server]` | `lb`, `top` | The **overall** leaderboard, everyone's career from every match: runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm. `server` = this server's members only. Example: `+lb wickets server` |
+| `+leaderboard [category] [server]` | `lb`, `top` | The **overall** leaderboard, everyone's career from every match: runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm. `server` = this server's members only. `classic` or `multi` = one match mode only (no coins). Example: `+lb wickets server`, `+lb runs multi` |
 | `+tlb [category] [server]` | `tournamentleaderboard`, `tleaderboard`, `ttop` | The **tournament** leaderboard: every tournament match in history, all tournaments combined. Same categories except coins. Example: `+tlb wickets`. (`+lb wickets tournament` gives the same board.) |
 | `+setdesc <text>` | `description`, `bio` | Profile description |
 | `+exportprofile` | `export` | Your profile as HandCricket JSON |
@@ -135,6 +138,9 @@ Aliases of `+tour`: `tournament`, `tn`, `tourney`. `+tour help` shows every sub-
 | `+resetstats @user [@user …] [confirm]` | `statsreset`, `wipestats` | Wipe all match stats (career, friendly, tournament). Coins and items are kept |
 | `+forceend draw\|abandon\|A\|B [#channel\|match id]` | `fe`, `forceresult` | End a match now |
 | `+maintenance [on [reason]\|off]` | `maint` | Block new lobbies and starts for everyone else |
+| `+packs` | `pack`, `cmdpacks` | Every command pack and feature, and what is switched off |
+| `+disable <pack\|feature\|command> [30m\|2h\|1d] [reason]` | `switchoff` | Switch off a pack (`economy`, `tournament`, `live` …), a feature (`multiplayer`) or one command (by name or alias) for everyone except the owner. A time switches it back on by itself. Owner packs can't be switched off |
+| `+enable <pack\|feature\|command\|all>` | `switchon` | Switch it back on |
 | `+blacklist @user [reason]` / `+blacklist list` | `bl`, `block` | Stop a user using the bot |
 | `+unblacklist @user` | `ubl`, `unblock` | Undo a blacklist |
 | `+botstats` | `bs`, `status` | Version, servers, uptime, latency, live matches, totals, switches |

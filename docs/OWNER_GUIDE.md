@@ -79,6 +79,7 @@ once, automatically, when the tournament finishes.
 | `+forceend draw\|abandon\|A\|B [#channel or match id]` | Ends a match now. `A`/`B` = that team wins ("decision"), `draw` = drawn; both record stats, coins and (for tournament fixtures) the result. `abandon` records nothing. Without a channel it acts on the match in this channel. |
 | `+maintenance on [reason]` • `+maintenance off` • `+maintenance` | Maintenance mode: nobody but you can create a lobby or start a match; running matches carry on. Survives restarts. |
 | `+blacklist @user [reason]` • `+blacklist list` • `+unblacklist @user` | A blacklisted user can't use any command (they're told once a minute at most). Bot owners can't be blacklisted. Survives restarts. |
+| `+packs` • `+disable <pack\|feature\|command> [30m\|2h\|1d] [reason]` • `+enable <name\|all>` | Switch commands off for everyone except you, for example while you fix something. A **pack** is one group of commands: `players`, `host`, `match`, `economy`, `tournament`, `squad`, `live`, `rankings`, `server`, `analysis`. A **feature** is `multiplayer` (creating multiplayer matches). Or name one command: `+disable lb`. Add a time (`30m`, `2h`, `1d`) and it switches back on by itself. Players are told it is off, with your reason (once a minute at most). The owner packs (`owner`, `admin`, `diagnostics`, `help`) can't be switched off. Survives restarts. Matches in play carry on, but a switched-off command doesn't work inside them either: don't switch off `match` or `players` during a match unless you mean to. |
 | `+botstats` | Version, servers, uptime, gateway and database latency, matches in play / paused, lobbies, players in games, matches this week and all time, running tournaments, and the maintenance / blacklist / whitelist switches. |
 | `+resume force` | Resume a paused match or start the next day without waiting for both captains. |
 | `+tour takeover` | Become the host of this server's tournament (the old host stays an organiser). |
@@ -177,6 +178,9 @@ their own match with `+settings`, and tournaments have their own copies (`docs/T
 
 | Key | Default | Meaning |
 |---|---|---|
+| `last_man_bats` | `true` | Classic matches: `true` = the last batter bats alone, `false` = the innings ends with one batter left |
+| `multi_last_man_bats` | `false` | The same rule for **multiplayer** matches (`+create multi`, two batters bat together). `false` = the innings ends when one batter is left; `true` = they bat on alone. Hosts change either per match with `+settings last_man_bats 1` / `0` |
+| `multi_enabled` | `true` | `false` = nobody can create multiplayer matches. To switch it off without a restart: `+disable multiplayer` |
 | `rep_run_cap` | `30` | Most runs a representative (R) may score in one innings (0 = no cap) |
 | `rep_can_bowl` | `false` | Whether reps may bowl |
 | `rep_retire_counts_wicket` | `true` | A rep reaching the cap is *retired out* (wicket); `false` = *retired not out* |

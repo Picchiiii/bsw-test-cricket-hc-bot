@@ -1,0 +1,671 @@
+........................................................................ [ 50%]
+........................................................................ [100%]
+=================================== PASSES ====================================
+___________________ test_whitelist_blocks_unlisted_servers ____________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+____________ test_owner_is_told_when_bot_joins_an_unlisted_server _____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.backend.telemetry:telemetry.py:524 joined server Newcomers (10000000000000057), 0 members — now in 2 servers
+INFO     core.backend.telemetry:telemetry.py:524 joined server Newcomers (10000000000000057), 0 members — now in 2 servers
+INFO     core.backend.telemetry:telemetry.py:524 joined server Paid (10000000000000063), 0 members — now in 2 servers
+_______________________ test_owner_controls_the_economy _______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+______ test_website_requests_run_through_the_bot_with_permission_checks _______
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_____ test_housekeeping_reminders_schema_and_server_info_for_the_website ______
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_____________________ test_owner_commands_are_owner_only ______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+____________ test_maintenance_blocks_new_lobbies_but_not_the_owner ____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_____________________ test_blacklist_blocks_every_command _____________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+______________________ test_botstats_reports_live_state _______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+______________________ test_forceend_win_records_result _______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_______________________ test_forceend_abandon_and_usage _______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_________________ test_resetstats_wipes_stats_but_keeps_coins _________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+______________________ test_userstats_scopes_and_compare ______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+________ test_tournament_create_needs_administrator_and_owner_takeover ________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_____________________ test_tournament_pictures_and_panel ______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+________ test_scoreboard_bat_and_bowl_buttons_show_the_last_six_inputs ________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_______ test_analysis_command_uses_saved_matches_and_the_match_in_play ________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+______________________ test_create_join_leave_and_limits ______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+______________ test_join_button_respects_lock_and_refreshes_card ______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+______________________ test_host_settings_and_validation ______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_________________________ test_captain_host_kick_swap _________________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_________________________ test_toss_and_start_guards __________________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_______________________ test_toss_timeout_allows_retoss _______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_________________ test_dm_commands_are_refused_and_yeet_lobby _________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_________________ test_scorecard_score_help_and_error_handler _________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+___ test_server_admins_set_a_custom_prefix_and_the_global_one_keeps_working ___
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.commands.server:server.py:54 prefix: Test Guild (10000000000001174) set its prefix to 'bsw'
+INFO     core.commands.server:server.py:54 prefix: Test Guild (10000000000001174) set its prefix to '++'
+INFO     core.backend.prefixes:prefixes.py:44 prefixes: 1 server(s) have a custom prefix
+INFO     core.commands.server:server.py:41 prefix: Test Guild (10000000000001174) removed its custom prefix
+____________ test_settings_button_picker_and_form_change_a_setting ____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+____________ test_profiles_after_match_match_scorecards_and_coins _____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+__________________________ test_stat_commands_render __________________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_______________________ test_daily_weekly_give_and_shop _______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+________________ test_owner_coin_tools_and_handcricket_import _________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_______________________ test_declaration_rules_and_flow _______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+____________________ test_cannot_declare_in_fourth_innings ____________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+___________________________ test_follow_on_enforced ___________________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_________________ test_follow_on_declined_normal_alternation __________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_______________ test_stumps_next_day_and_draw_when_days_run_out _______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_______________ test_manual_resume_permissions_and_day_counter ________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+____________________________ test_pause_and_resume ____________________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+___________________ test_abandon_mid_match_records_nothing ____________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_________________ test_abandon_during_stumps_wakes_the_match __________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+___________________________ test_target_and_results ___________________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_________________ test_innings_victory_without_fourth_innings _________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+______________________ test_no_ball_can_complete_a_chase ______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_____________________________ test_all_out_limits _____________________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+__________________ test_one_v_one_and_uneven_teams_complete ___________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_______________ test_np_chooses_the_next_batter_after_a_wicket ________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_______________ test_unchosen_next_batter_is_sent_automatically _______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_______________________ test_match_info_commands_reply ________________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+____________________________ test_no_match_replies ____________________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_____________________ test_lobby_buttons_lock_toss_start ______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+________ test_np_without_a_player_opens_the_menu_for_the_captains_side ________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_______ test_web_gives_the_match_page_link_here_or_from_another_channel _______
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_____________ test_create_multi_lobby_mode_switch_and_start_rules _____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+____________ test_odd_runs_and_the_end_of_an_over_swap_the_strike _____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+___________ test_even_runs_keep_the_strike_and_the_partner_gets_dms ___________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+______ test_new_batter_comes_in_on_strike_and_innings_ends_with_one_left ______
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+______________________ test_last_man_rule_in_multiplayer ______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+______________ test_multiplayer_stats_leaderboards_and_commands _______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+______________ test_strike_and_partnership_commands_during_play _______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_______ test_classic_match_is_unchanged_and_partnership_command_says_so _______
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+__________________ test_multiplayer_state_survives_a_restart __________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+____________________ test_every_command_belongs_to_a_pack _____________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+______________ test_disable_a_pack_blocks_everyone_but_the_owner ______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.backend.packs:packs.py:132 switched off pack economy
+INFO     core.backend.packs:packs.py:138 switched on pack economy
+__________ test_single_command_by_alias_for_a_time_and_locked_packs ___________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.backend.packs:packs.py:132 switched off command leaderboard for 2h
+_________ test_disable_multiplayer_feature_and_it_survives_a_restart __________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.backend.packs:packs.py:132 switched off feature multiplayer
+__________________ test_restart_after_pause_resumes_exactly ___________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+__________________ test_hard_crash_restores_last_saved_ball ___________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+____________________ test_lobby_and_stumps_survive_restart ____________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_________________ test_many_matches_at_once_do_not_interfere __________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+____________________ test_one_match_per_player_in_lobbies _____________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+______________ test_live_snapshot_for_website_updates_each_ball _______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_____________ test_rankings_after_tournament_matches_and_commands _____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 1 overall:batting, 2 overall:bowling, 1 overall:allrounder, 1 batting, 2 bowling, 1 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 1 overall:batting, 2 overall:bowling, 1 overall:allrounder, 1 batting, 2 bowling, 1 allrounder
+_____________ test_rep_retires_at_cap_as_a_wicket_and_never_bowls _____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+______________ test_rep_retired_not_out_setting_and_all_out_rule ______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+__________________ test_rep_settings_limits_and_start_checks __________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+____________ test_lobby_substitute_can_be_anyone_outside_the_match ____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_ test_squads_are_shown_when_play_resumes_and_a_missing_player_can_be_subbed __
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+____ test_mid_match_substitute_takes_over_at_the_crease_and_both_get_stats ____
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_ test_rep_substitute_for_the_bowler_cannot_bowl_so_someone_else_finishes_the_over _
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+____________________ test_substitution_limits_and_switches ____________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_ test_tournament_substitute_must_be_on_the_roster_and_rep_rules_come_from_the_tournament _
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+____ test_cpu_players_fill_a_lobby_and_play_a_full_match_without_counting _____
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_____________________ test_cpu_players_survive_a_restart ______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+__ test_match_sheet_is_attached_with_the_result_and_can_be_downloaded_again ___
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_________ test_soak_concurrent_matches_with_reps_cpus_and_random_play _________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+________ test_addbot_names_bots_by_number_and_removebot_takes_them_out ________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+________________________ test_captains_can_do_the_toss ________________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+___________ test_no_ball_gives_run_replays_ball_and_cannot_dismiss ____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+___________ test_fifth_dot_in_an_over_is_out_without_bowler_wicket ____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+________________ test_new_batter_gets_fresh_dot_count_mid_over ________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+______________________ test_hattrick_and_bowler_rotation ______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_________ test_no_bowler_bowls_consecutive_overs_and_fifty_milestone __________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+___________ test_afk_batter_retires_first_time_then_out_second_time ___________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_____________ test_afk_bowler_replaced_first_time_can_bowl_again ______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+____________ test_afk_bowler_second_time_is_barred_for_the_innings ____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+______________ test_closed_dms_warn_in_channel_and_count_as_afk _______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+______ test_invalid_numbers_channel_messages_and_wrong_users_are_ignored ______
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+____________ test_stale_message_from_before_the_prompt_is_ignored _____________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+_______________________ test_image_at_stumps_and_result _______________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+____________________ test_long_names_and_full_teams_render ____________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+___________________ test_missing_pillow_still_posts_result ____________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+ERROR    core.backend.game:game.py:889 could not render the result scorecard image
+Traceback (most recent call last):
+  File "C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py", line 885, in scorecard_file
+    png = await asyncio.to_thread(render_scorecard, data)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\threads.py", line 25, in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\concurrent\futures\thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\tests\test_scorecard_image.py", line 71, in boom
+    raise ImportError("No module named PIL")
+ImportError: No module named PIL
+______________________ test_full_random_match_completes _______________________
+---------------------------- Captured stdout call -----------------------------
+Team B won by 2 wickets [('Team A', 8, 2), ('Team B', 29, 2), ('Team A', 25, 2), ('Team B', 5, 0)]
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+__________________________ test_random_matches_soak ___________________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_ test_command_error_is_reported_with_full_context_and_counted_when_repeated __
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+ERROR    core.backend.telemetry:telemetry.py:374 error in command <discord.ext.commands.Command object at 0x00000243188C1940>: DeliberateTestError: test error requested by <User Owner> — everything is fine
+ERROR    core.backend.telemetry:telemetry.py:374 error in command <discord.ext.commands.Command object at 0x00000243188C1940>: DeliberateTestError: test error requested by <User Owner> — everything is fine
+______________ test_error_in_a_match_carries_the_match_snapshot _______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+ERROR    core.backend.telemetry:telemetry.py:374 error in match loop (innings): ValueError: bad ball
+________________ test_logged_errors_are_reported_but_not_twice ________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+ERROR    core.somewhere:test_telemetry.py:82 background job failed
+Traceback (most recent call last):
+  File "C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\tests\test_telemetry.py", line 80, in test_logged_errors_are_reported_but_not_twice
+    raise KeyError("lost")
+KeyError: 'lost'
+ERROR    core.somewhere:test_telemetry.py:87 match loop crashed
+Traceback (most recent call last):
+  File "C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\tests\test_telemetry.py", line 85, in test_logged_errors_are_reported_but_not_twice
+    raise IndexError("twice?")
+IndexError: twice?
+ERROR    core.backend.telemetry:telemetry.py:374 error in match loop: IndexError: twice?
+ERROR    core.backend.telemetry:telemetry.py:374 error in core.somewhere: background job failed: KeyError: 'lost'
+______________ test_guild_join_and_leave_go_to_the_guild_webhook ______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.backend.telemetry:telemetry.py:524 joined server New Server (10000000000015660), 0 members — now in 2 servers
+INFO     core.backend.telemetry:telemetry.py:524 left server New Server (10000000000015660), 0 members — now in 1 servers
+_____________ test_webhooks_command_and_unset_hooks_send_nothing ______________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+________________ test_status_heartbeat_uptime_and_log_console _________________
+------------------------------ Captured log call ------------------------------
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.test:test_telemetry.py:144 hello console 7
+INFO     bsw.activity:test_telemetry.py:145 cmd line
+_______________ test_create_needs_permission_and_one_per_server _______________
+------------------------------ Captured log call ------------------------------
+DEBUG    asyncio:proactor_events.py:634 Using proactor: IocpProactor
+INFO     core.init:init.py:88 Database and tables initialized
+_____________________ test_settings_roles_and_organisers ______________________
+------------------------------ Captured log call ------------------------------
+DEBUG    asyncio:proactor_events.py:634 Using proactor: IocpProactor
+INFO     core.init:init.py:88 Database and tables initialized
+_________________ test_registration_teams_invites_and_rosters _________________
+------------------------------ Captured log call ------------------------------
+DEBUG    asyncio:proactor_events.py:634 Using proactor: IocpProactor
+INFO     core.init:init.py:88 Database and tables initialized
+_____________________ test_roles_are_assigned_and_removed _____________________
+------------------------------ Captured log call ------------------------------
+DEBUG    asyncio:proactor_events.py:634 Using proactor: IocpProactor
+INFO     core.init:init.py:88 Database and tables initialized
+__________________ test_league_played_through_to_a_champion ___________________
+------------------------------ Captured log call ------------------------------
+DEBUG    asyncio:proactor_events.py:634 Using proactor: IocpProactor
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 1 overall:batting, 2 overall:bowling, 1 overall:allrounder, 1 batting, 2 bowling, 1 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 3 overall:batting, 6 overall:bowling, 3 overall:allrounder, 3 batting, 6 bowling, 3 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 3 overall:batting, 6 overall:bowling, 3 overall:allrounder, 3 batting, 6 bowling, 3 allrounder
+_________ test_pools_then_knockout_with_draw_rule_and_manual_results __________
+------------------------------ Captured log call ------------------------------
+DEBUG    asyncio:proactor_events.py:634 Using proactor: IocpProactor
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+____ test_knockout_first_innings_rule_byes_extra_fixtures_and_withdrawals _____
+------------------------------ Captured log call ------------------------------
+DEBUG    asyncio:proactor_events.py:634 Using proactor: IocpProactor
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+___________ test_abandoned_and_unmarked_matches_release_the_fixture ___________
+------------------------------ Captured log call ------------------------------
+DEBUG    asyncio:proactor_events.py:634 Using proactor: IocpProactor
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+______________ test_prizes_cancel_delete_and_restart_persistence ______________
+------------------------------ Captured log call ------------------------------
+DEBUG    asyncio:proactor_events.py:634 Using proactor: IocpProactor
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_________________ test_turso_client_types_batches_and_errors __________________
+------------------------------ Captured log call ------------------------------
+DEBUG    asyncio:proactor_events.py:634 Using proactor: IocpProactor
+ERROR    asyncio:base_events.py:1820 Exception in callback _ProactorBasePipeTransport._call_connection_lost(None)
+handle: <Handle _ProactorBasePipeTransport._call_connection_lost(None)>
+Traceback (most recent call last):
+  File "C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\events.py", line 88, in _run
+    self._context.run(self._callback, *self._args)
+  File "C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\proactor_events.py", line 165, in _call_connection_lost
+    self._sock.shutdown(socket.SHUT_RDWR)
+ConnectionResetError: [WinError 10054] An existing connection was forcibly closed by the remote host
+______________________ test_full_match_on_turso_backend _______________________
+------------------------------ Captured log call ------------------------------
+DEBUG    asyncio:proactor_events.py:634 Using proactor: IocpProactor
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+__________ test_turso_retries_when_the_server_closed_the_connection ___________
+------------------------------ Captured log call ------------------------------
+DEBUG    asyncio:proactor_events.py:634 Using proactor: IocpProactor
+INFO     core.backend.turso.db:db.py:124 turso: RemoteProtocolError, retrying (1/2)
+INFO     core.backend.turso.db:db.py:124 turso: RemoteProtocolError, retrying (2/2)
+INFO     core.backend.turso.db:db.py:124 turso: RemoteProtocolError, retrying (1/2)
+INFO     core.backend.turso.db:db.py:124 turso: RemoteProtocolError, retrying (2/2)
+_______________________ test_website_api_against_turso ________________________
+------------------------------ Captured log call ------------------------------
+DEBUG    asyncio:proactor_events.py:634 Using proactor: IocpProactor
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 5 overall:batting, 4 overall:bowling, 4 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+_______ test_website_tournaments_login_and_manage_with_the_bot_running ________
+------------------------------ Captured log call ------------------------------
+DEBUG    asyncio:proactor_events.py:634 Using proactor: IocpProactor
+INFO     core.init:init.py:88 Database and tables initialized
+INFO     core.tournament.rankings:rankings.py:262 player rankings rebuilt: 0 overall:batting, 0 overall:bowling, 0 overall:allrounder, 0 batting, 0 bowling, 0 allrounder
+ERROR    core.backend.telemetry:telemetry.py:374 error in website test: ZeroDivisionError: console test
+============================ slowest 15 durations =============================
+7.83s call     test_website.py::test_website_api_against_turso
+6.63s call     test_lifecycle.py::test_one_v_one_and_uneven_teams_complete
+6.10s call     test_turso.py::test_full_match_on_turso_backend
+6.07s call     test_website.py::test_website_tournaments_login_and_manage_with_the_bot_running
+6.00s call     test_stress.py::test_random_matches_soak
+4.77s call     test_persistence.py::test_hard_crash_restores_last_saved_ball
+4.38s call     test_economy.py::test_stat_commands_render
+4.28s call     test_economy.py::test_profiles_after_match_match_scorecards_and_coins
+4.26s call     test_lifecycle.py::test_follow_on_declined_normal_alternation
+3.28s call     test_smoke.py::test_full_random_match_completes
+3.27s call     test_lifecycle.py::test_follow_on_enforced
+3.26s call     test_analysis.py::test_analysis_command_uses_saved_matches_and_the_match_in_play
+2.64s call     test_persistence.py::test_restart_after_pause_resumes_exactly
+2.38s call     test_reps_subs_cpu.py::test_squads_are_shown_when_play_resumes_and_a_missing_player_can_be_subbed
+2.31s call     test_multiplayer.py::test_last_man_rule_in_multiplayer
+=========================== short test summary info ===========================
+PASSED test_access_and_owner.py::test_whitelist_blocks_unlisted_servers
+PASSED test_access_and_owner.py::test_owner_is_told_when_bot_joins_an_unlisted_server
+PASSED test_access_and_owner.py::test_owner_controls_the_economy
+PASSED test_access_and_owner.py::test_website_requests_run_through_the_bot_with_permission_checks
+PASSED test_access_and_owner.py::test_housekeeping_reminders_schema_and_server_info_for_the_website
+PASSED test_admin.py::test_owner_commands_are_owner_only
+PASSED test_admin.py::test_maintenance_blocks_new_lobbies_but_not_the_owner
+PASSED test_admin.py::test_blacklist_blocks_every_command
+PASSED test_admin.py::test_botstats_reports_live_state
+PASSED test_admin.py::test_forceend_win_records_result
+PASSED test_admin.py::test_forceend_abandon_and_usage
+PASSED test_admin.py::test_resetstats_wipes_stats_but_keeps_coins
+PASSED test_admin.py::test_userstats_scopes_and_compare
+PASSED test_admin.py::test_tournament_create_needs_administrator_and_owner_takeover
+PASSED test_admin.py::test_tournament_pictures_and_panel
+PASSED test_analysis.py::test_analyse_finds_a_favourite_number_repeats_and_follow_ups
+PASSED test_analysis.py::test_scoreboard_bat_and_bowl_buttons_show_the_last_six_inputs
+PASSED test_analysis.py::test_analysis_command_uses_saved_matches_and_the_match_in_play
+PASSED test_commands.py::test_create_join_leave_and_limits
+PASSED test_commands.py::test_join_button_respects_lock_and_refreshes_card
+PASSED test_commands.py::test_host_settings_and_validation
+PASSED test_commands.py::test_captain_host_kick_swap
+PASSED test_commands.py::test_toss_and_start_guards
+PASSED test_commands.py::test_toss_timeout_allows_retoss
+PASSED test_commands.py::test_dm_commands_are_refused_and_yeet_lobby
+PASSED test_commands.py::test_scorecard_score_help_and_error_handler
+PASSED test_commands.py::test_server_admins_set_a_custom_prefix_and_the_global_one_keeps_working
+PASSED test_commands.py::test_settings_button_picker_and_form_change_a_setting
+PASSED test_discord_safety.py::test_ui_classes_do_not_define_private_methods
+PASSED test_economy.py::test_profiles_after_match_match_scorecards_and_coins
+PASSED test_economy.py::test_stat_commands_render
+PASSED test_economy.py::test_daily_weekly_give_and_shop
+PASSED test_economy.py::test_owner_coin_tools_and_handcricket_import
+PASSED test_economy.py::test_a_reps_batting_does_not_count_for_their_stats
+PASSED test_guide.py::test_guide_matches_registered_commands
+PASSED test_guide.py::test_website_asset_links_carry_the_bot_version
+PASSED test_lifecycle.py::test_declaration_rules_and_flow
+PASSED test_lifecycle.py::test_cannot_declare_in_fourth_innings
+PASSED test_lifecycle.py::test_follow_on_enforced
+PASSED test_lifecycle.py::test_follow_on_declined_normal_alternation
+PASSED test_lifecycle.py::test_stumps_next_day_and_draw_when_days_run_out
+PASSED test_lifecycle.py::test_manual_resume_permissions_and_day_counter
+PASSED test_lifecycle.py::test_pause_and_resume
+PASSED test_lifecycle.py::test_abandon_mid_match_records_nothing
+PASSED test_lifecycle.py::test_abandon_during_stumps_wakes_the_match
+PASSED test_lifecycle.py::test_target_and_results
+PASSED test_lifecycle.py::test_innings_victory_without_fourth_innings
+PASSED test_lifecycle.py::test_no_ball_can_complete_a_chase
+PASSED test_lifecycle.py::test_all_out_limits
+PASSED test_lifecycle.py::test_one_v_one_and_uneven_teams_complete
+PASSED test_live.py::test_np_chooses_the_next_batter_after_a_wicket
+PASSED test_live.py::test_unchosen_next_batter_is_sent_automatically
+PASSED test_live.py::test_match_info_commands_reply
+PASSED test_live.py::test_no_match_replies
+PASSED test_live.py::test_lobby_buttons_lock_toss_start
+PASSED test_live.py::test_np_without_a_player_opens_the_menu_for_the_captains_side
+PASSED test_live.py::test_web_gives_the_match_page_link_here_or_from_another_channel
+PASSED test_multiplayer.py::test_create_multi_lobby_mode_switch_and_start_rules
+PASSED test_multiplayer.py::test_odd_runs_and_the_end_of_an_over_swap_the_strike
+PASSED test_multiplayer.py::test_even_runs_keep_the_strike_and_the_partner_gets_dms
+PASSED test_multiplayer.py::test_new_batter_comes_in_on_strike_and_innings_ends_with_one_left
+PASSED test_multiplayer.py::test_last_man_rule_in_multiplayer
+PASSED test_multiplayer.py::test_multiplayer_stats_leaderboards_and_commands
+PASSED test_multiplayer.py::test_strike_and_partnership_commands_during_play
+PASSED test_multiplayer.py::test_classic_match_is_unchanged_and_partnership_command_says_so
+PASSED test_multiplayer.py::test_multiplayer_state_survives_a_restart
+PASSED test_multiplayer.py::test_tournament_match_mode_setting
+PASSED test_packs.py::test_every_command_belongs_to_a_pack
+PASSED test_packs.py::test_disable_a_pack_blocks_everyone_but_the_owner
+PASSED test_packs.py::test_single_command_by_alias_for_a_time_and_locked_packs
+PASSED test_packs.py::test_disable_multiplayer_feature_and_it_survives_a_restart
+PASSED test_persistence.py::test_restart_after_pause_resumes_exactly
+PASSED test_persistence.py::test_hard_crash_restores_last_saved_ball
+PASSED test_persistence.py::test_lobby_and_stumps_survive_restart
+PASSED test_persistence.py::test_many_matches_at_once_do_not_interfere
+PASSED test_persistence.py::test_one_match_per_player_in_lobbies
+PASSED test_persistence.py::test_live_snapshot_for_website_updates_each_ball
+PASSED test_rankings.py::test_rankings_order_qualification_and_allrounders
+PASSED test_rankings.py::test_recent_form_finals_and_inactivity
+PASSED test_rankings.py::test_pictures_render
+PASSED test_rankings.py::test_overall_rankings_use_every_match_and_tournament_rankings_only_tournaments
+PASSED test_rankings.py::test_rankings_after_tournament_matches_and_commands
+PASSED test_reps_subs_cpu.py::test_rep_retires_at_cap_as_a_wicket_and_never_bowls
+PASSED test_reps_subs_cpu.py::test_rep_retired_not_out_setting_and_all_out_rule
+PASSED test_reps_subs_cpu.py::test_rep_settings_limits_and_start_checks
+PASSED test_reps_subs_cpu.py::test_lobby_substitute_can_be_anyone_outside_the_match
+PASSED test_reps_subs_cpu.py::test_squads_are_shown_when_play_resumes_and_a_missing_player_can_be_subbed
+PASSED test_reps_subs_cpu.py::test_mid_match_substitute_takes_over_at_the_crease_and_both_get_stats
+PASSED test_reps_subs_cpu.py::test_rep_substitute_for_the_bowler_cannot_bowl_so_someone_else_finishes_the_over
+PASSED test_reps_subs_cpu.py::test_substitution_limits_and_switches
+PASSED test_reps_subs_cpu.py::test_tournament_substitute_must_be_on_the_roster_and_rep_rules_come_from_the_tournament
+PASSED test_reps_subs_cpu.py::test_cpu_players_fill_a_lobby_and_play_a_full_match_without_counting
+PASSED test_reps_subs_cpu.py::test_cpu_players_survive_a_restart
+PASSED test_reps_subs_cpu.py::test_match_sheet_is_attached_with_the_result_and_can_be_downloaded_again
+PASSED test_reps_subs_cpu.py::test_soak_concurrent_matches_with_reps_cpus_and_random_play
+PASSED test_reps_subs_cpu.py::test_addbot_names_bots_by_number_and_removebot_takes_them_out
+PASSED test_reps_subs_cpu.py::test_captains_can_do_the_toss
+PASSED test_rules.py::test_no_ball_gives_run_replays_ball_and_cannot_dismiss
+PASSED test_rules.py::test_fifth_dot_in_an_over_is_out_without_bowler_wicket
+PASSED test_rules.py::test_new_batter_gets_fresh_dot_count_mid_over
+PASSED test_rules.py::test_hattrick_and_bowler_rotation
+PASSED test_rules.py::test_no_bowler_bowls_consecutive_overs_and_fifty_milestone
+PASSED test_rules.py::test_afk_batter_retires_first_time_then_out_second_time
+PASSED test_rules.py::test_afk_bowler_replaced_first_time_can_bowl_again
+PASSED test_rules.py::test_afk_bowler_second_time_is_barred_for_the_innings
+PASSED test_rules.py::test_closed_dms_warn_in_channel_and_count_as_afk
+PASSED test_rules.py::test_invalid_numbers_channel_messages_and_wrong_users_are_ignored
+PASSED test_rules.py::test_stale_message_from_before_the_prompt_is_ignored
+PASSED test_scorecard_image.py::test_image_at_stumps_and_result
+PASSED test_scorecard_image.py::test_long_names_and_full_teams_render
+PASSED test_scorecard_image.py::test_missing_pillow_still_posts_result
+PASSED test_smoke.py::test_full_random_match_completes
+PASSED test_stress.py::test_random_matches_soak
+PASSED test_telemetry.py::test_command_error_is_reported_with_full_context_and_counted_when_repeated
+PASSED test_telemetry.py::test_error_in_a_match_carries_the_match_snapshot
+PASSED test_telemetry.py::test_logged_errors_are_reported_but_not_twice
+PASSED test_telemetry.py::test_guild_join_and_leave_go_to_the_guild_webhook
+PASSED test_telemetry.py::test_webhooks_command_and_unset_hooks_send_nothing
+PASSED test_telemetry.py::test_status_heartbeat_uptime_and_log_console
+PASSED test_telemetry.py::test_noisy_libraries_are_muted
+PASSED test_tournament.py::test_create_needs_permission_and_one_per_server
+PASSED test_tournament.py::test_settings_roles_and_organisers
+PASSED test_tournament.py::test_registration_teams_invites_and_rosters
+PASSED test_tournament.py::test_roles_are_assigned_and_removed
+PASSED test_tournament.py::test_league_played_through_to_a_champion
+PASSED test_tournament.py::test_pools_then_knockout_with_draw_rule_and_manual_results
+PASSED test_tournament.py::test_knockout_first_innings_rule_byes_extra_fixtures_and_withdrawals
+PASSED test_tournament.py::test_abandoned_and_unmarked_matches_release_the_fixture
+PASSED test_tournament.py::test_prizes_cancel_delete_and_restart_persistence
+PASSED test_tournament_logic.py::test_round_robin_everyone_meets_once
+PASSED test_tournament_logic.py::test_round_robin_two_legs_swaps_home_and_away
+PASSED test_tournament_logic.py::test_bracket_order_keeps_top_seeds_apart
+PASSED test_tournament_logic.py::test_knockout_with_power_of_two
+PASSED test_tournament_logic.py::test_knockout_byes_go_to_top_seeds
+PASSED test_tournament_logic.py::test_points_table_points_nrr_and_order
+PASSED test_tournament_logic.py::test_qualifiers_cross_pool_pairings
+PASSED test_tournament_logic.py::test_player_table_and_leaderboards
+PASSED test_tournament_logic.py::test_parse_time
+PASSED test_tournament_logic.py::test_settings_validation
+PASSED test_turso.py::test_turso_client_types_batches_and_errors
+PASSED test_turso.py::test_full_match_on_turso_backend
+PASSED test_turso.py::test_turso_retries_when_the_server_closed_the_connection
+PASSED test_website.py::test_website_api_against_turso
+PASSED test_website.py::test_website_tournaments_login_and_manage_with_the_bot_running
+144 passed in 140.15s (0:02:20)
+exit=0

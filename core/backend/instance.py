@@ -65,7 +65,7 @@ class MatchInstance:
         self.teamB_captain: discord.User = None
         self.toss_winner: discord.User = None
         self.toss_decision = None      # "bat" / "bowl"
-        self.curr_batsman: discord.User = None
+        self.curr_batsman: discord.User = None   # the batter on strike (the only batter in classic mode)
         self.nxt_batsman: discord.User = None
         self.curr_bowler: discord.User = None
         self.nxt_bowler: discord.User = None
@@ -101,6 +101,14 @@ class MatchInstance:
         }
         self.lobby_lock = False
         self.game_started = False
+
+        # --- mode (core/backend/modes.py): "classic" = one batter at a time, "multi" = two batters together ---
+        self.mode = "classic"
+        self.non_striker: discord.User = None    # multiplayer: the batter at the other end (None = batting alone)
+        self.non_striker_stats = fresh_batter_stats()
+        self.non_striker_zeros = 0               # the non-striker's dots in the current over
+        self.partnership = {"runs": 0, "balls": 0}   # the current partnership (multiplayer)
+        self.partnerships: list = []             # partnerships that ended this innings: {a, b, runs, balls, wicket}
 
         # --- innings-level live state ---
         self.fow = []                  # ["66/2 at 13.2|PlayerName", ...] for the current innings
@@ -184,6 +192,14 @@ class MatchInstance:
         if cap is None:
             return self.match_settings.get('overs') or 0
         return cap
+
+    @property
+    def is_multi(self) -> bool:
+        return self.mode == "multi"
+
+    def at_crease(self) -> list:
+        """The batters in: [striker] or [striker, non-striker]."""
+        return [p for p in (self.curr_batsman, self.non_striker) if p is not None]
 
     def team(self, side: str) -> list:
         return self.teamA if side == "A" else self.teamB
@@ -336,6 +352,9 @@ class MatchInstance:
             "toss_winner": pid(self.toss_winner), "toss_decision": self.toss_decision,
             "curr_batsman": pid(self.curr_batsman), "nxt_batsman": pid(self.nxt_batsman),
             "curr_bowler": pid(self.curr_bowler), "nxt_bowler": pid(self.nxt_bowler),
+            "mode": self.mode, "non_striker": pid(self.non_striker),
+            "non_striker_stats": ser_stats(self.non_striker_stats), "non_striker_zeros": self.non_striker_zeros,
+            "partnership": self.partnership, "partnerships": self.partnerships,
             "batting_turn": self.batting_turn, "bowling_turn": self.bowling_turn,
             "teamA_scores": self.teamA_scores, "teamB_scores": self.teamB_scores,
             "current_batter_stats": ser_stats(self.current_batter_stats),
@@ -421,12 +440,12 @@ class MatchInstance:
                     "zeros_by_batsman", "innings_history", "overs_in_the_day", "follow_on_available",
                     "follow_on_enforced", "no_balls_this_over", "stumps_called", "extras", "phase",
                     "paused", "pause_reason", "batting_order", "bowling_order", "over_runs", "over_wickets",
-                    "retired_not_out"):
+                    "retired_not_out", "mode", "non_striker_zeros"):
             if key in state:
                 setattr(mi, key, state[key])
         mi.match_settings.update(state.get("match_settings", {}))
         for key in ("teamA_captain", "teamB_captain", "toss_winner", "curr_batsman", "nxt_batsman",
-                    "curr_bowler", "nxt_bowler", "last_wicket", "last_over_bowler"):
+                    "curr_bowler", "nxt_bowler", "last_wicket", "last_over_bowler", "non_striker"):
             setattr(mi, key, await resolve(state.get(key)))
         cb = state.get("current_batter_stats") or {}
         mi.current_batter_stats = fresh_batter_stats()
@@ -436,6 +455,13 @@ class MatchInstance:
         mi.current_bowler_stats = fresh_bowler_stats()
         mi.current_bowler_stats.update({k: v for k, v in cw.items() if k != "over_timeline"})
         mi.current_bowler_stats["over_timeline"].extend(cw.get("over_timeline", []))
+        ns = state.get("non_striker_stats") or {}
+        mi.non_striker_stats = fresh_batter_stats()
+        mi.non_striker_stats.update({k: v for k, v in ns.items() if k != "over_timeline"})
+        mi.non_striker_stats["over_timeline"].extend(ns.get("over_timeline", []))
+        mi.partnership = dict(state.get("partnership") or {"runs": 0, "balls": 0})
+        mi.partnerships = list(state.get("partnerships") or [])
+        mi.mode = mi.mode or "classic"     # saved before modes existed: classic
         mi.timeline_logdisplay = [deque(line, maxlen=12) for line in state.get("timeline_logdisplay", [])] \
             or [deque(maxlen=12) for _ in range(11)]
         while len(mi.timeline_logdisplay) < 11:
