@@ -221,5 +221,5 @@ def render_rankings(kind: str, rows: list[dict], total: int | None = None, scope
         bar_x = laid[2][1] + 14
         bar_w = laid[2][2] - 28
         d.rectangle([bar_x, top + ROW - 8, bar_x + bar_w * min(1, r["rating"] / 1000), top + ROW - 5], fill=medal or SOFT)
-    draw_footer(d, W, H, f"{config.bot_name} • {config.prefix}rankings {kind} {scope}")
+    draw_footer(d, W, H, f"{config.bot_name} • {config.prefix}{'rankings' if scope == 'overall' else 'trank'} {kind}")
     return to_png(img)

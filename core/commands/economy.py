@@ -37,6 +37,16 @@ LB_ALIASES = {"run": "runs", "r": "runs", "wicket": "wickets", "wkts": "wickets"
               "mom": "potm", "motm": "potm"}
 
 TOURNAMENT_WORDS = ("tournament", "tournaments", "tour", "tours", "t", "tn")
+
+
+def leaderboard_url(category: str, scope: str = "overall") -> str:
+    """The website page: #/leaderboard/<category> or #/tournament-leaderboard/<category>."""
+    if not config.website_url:
+        return ""
+    page = "leaderboard" if scope == "overall" else "tournament-leaderboard"
+    return f"{config.website_url}/#/{page}/{category}"
+
+
 WEB_SORTS = ("runs", "wickets", "wins", "matches", "average", "highest", "hattricks", "sixes", "potm", "coins")
 # every tournament match in history, one row per player, with the same column names as `profiles`
 TOURNAMENT_TOTALS_SQL = (
@@ -200,17 +210,27 @@ def economy(bot: commands.Bot):
         await ctx.send("Profile description " + ("updated ✏️" if text else "cleared."))
 
     @bot.command(name="leaderboard", aliases=["lb", "top"],
-                 help="Leaderboards: runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm. "
-                      "Add 'tournament' for tournament matches only, 'server' for this server only.")
+                 help="The overall leaderboards (every match): runs, wickets, coins, wins, matches, average, highest, "
+                      "hattricks, sixes, potm. Add 'server' for this server only. Tournament stats: tlb.")
     async def leaderboard(ctx: commands.Context, *args):
-        category, scope, server = "runs", "overall", False
+        await show_leaderboard(ctx, args, "overall")
+
+    @bot.command(name="tournamentleaderboard", aliases=["tlb", "tleaderboard", "ttop"],
+                 help="The tournament leaderboards: every tournament match in history, all tournaments combined. "
+                      "runs, wickets, wins, matches, average, highest, hattricks, sixes, potm. Add 'server' for this server only.")
+    async def tournament_leaderboard(ctx: commands.Context, *args):
+        await show_leaderboard(ctx, args, "tournament")
+
+    async def show_leaderboard(ctx: commands.Context, args, scope: str):
+        """One leaderboard. scope is overall (profiles) or tournament (every tournament match, added up)."""
+        category, server = "runs", False
         for a in args:
             word = str(a).lower()
             if word in ("server", "s", "guild"):
                 server = True
             elif word in ("global", "overall", "all", "career", "o"):
                 scope = "overall"
-            elif word in TOURNAMENT_WORDS:
+            elif word in TOURNAMENT_WORDS:  # still works: +lb runs tournament is the same as +tlb runs
                 scope = "tournament"
             else:
                 category = LB_ALIASES.get(word, word)
@@ -219,7 +239,7 @@ def economy(bot: commands.Bot):
             return
         if scope == "tournament" and category == "coins":
             await ctx.send("Coins aren't earned per tournament. Try `runs`, `wickets`, `wins`, `average` …, or "
-                           f"`{config.prefix}lb coins` for the overall coin leaderboard.")
+                           f"`{config.prefix}lb coins` for the coin leaderboard.")
             return
         col, title, fmt = LEADERBOARDS[category]
         where = "WHERE matches_played > 0" if category != "coins" else "WHERE 1=1"
@@ -246,7 +266,8 @@ def economy(bot: commands.Bot):
         medals = {1: "🥇", 2: "🥈", 3: "🥉"}
         what = ("every recorded match" if scope == "overall"
                 else "every tournament match, all tournaments combined")
-        other = "tournament" if scope == "overall" else "overall"
+        cmd = "lb" if scope == "overall" else "tlb"
+        other = f"{config.prefix}tlb" if scope == "overall" else f"{config.prefix}lb"
         pages = []
         for i in range(0, len(rows), 10):
             lines = [f"-# From {what}."]
@@ -255,9 +276,10 @@ def economy(bot: commands.Bot):
                 lines.append(f"{medals.get(rank, f'`#{rank:>2}`')} **{r['name']}** — {fmt(r)}{me}")
             e = discord.Embed(title=f"🏆 {title}", description="\n".join(lines), color=theme.GOLD)
             e.set_footer(text=theme.footer_text(
-                f"{config.prefix}lb {category} {other} • categories: {', '.join(list(LEADERBOARDS)[:5])} … • add server"))
+                f"{config.prefix}{cmd} {category} • categories: {', '.join(list(LEADERBOARDS)[:5])} … • add server"
+                f" • {'tournament stats' if scope == 'overall' else 'overall'}: {other}"))
             if config.website_url:
-                e.url = f"{config.website_url}/#/leaderboard/{category if category in WEB_SORTS else 'runs'}/{scope}"
+                e.url = leaderboard_url(category if category in WEB_SORTS else "runs", scope)
             pages.append(e)
         await send_pages(ctx, pages)
 

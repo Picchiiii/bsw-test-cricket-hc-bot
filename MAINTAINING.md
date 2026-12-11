@@ -216,7 +216,8 @@ thing everywhere (one command name, one button label). Give an example for anyth
 ## 8. Releasing
 
 1. All tests pass.
-2. Version bumped, CHANGELOG written.
+2. Version bumped, CHANGELOG written. Change the `?v=` on the stylesheet and script links in the website's
+   `index.html` to the same version (browsers keep `/assets/` files for an hour; `tests/test_guide.py` checks it).
 3. If the update has new tables or columns, **start the bot first**, so it creates them. Then redeploy the
    website.
 4. Restart the bot. Running matches are saved and continue by themselves.

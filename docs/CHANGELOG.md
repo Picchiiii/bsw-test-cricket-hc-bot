@@ -8,17 +8,21 @@ The bot's version is in `core/version.py`, and `+botstats` shows it. Each comman
 
 ### New
 
-- **Overall and tournament rankings.** There are now two ranking tables, each with batting, bowling and all-rounder:
-  - **Overall**: every match, friendlies and tournaments. This is the default: `+rankings`, `+rankings bowl`.
-  - **Tournament**: every tournament match in history, all tournaments combined: `+rankings tournament`, `+rankings bowl t`.
+- **Separate overall and tournament rankings.** Each has batting, bowling and all-rounder tables:
+  - **Overall rankings**, from every match, friendlies and tournaments: `+rankings`, `+rankings bowl`.
+  - **Tournament rankings**, from every tournament match in history, all tournaments combined: `+trank`, `+trank bowl`.
 
-  `+myrank` shows your place in both. The website's Rankings page has an **Overall / Tournaments** switch, and player pages show both.
-- **Overall and tournament leaderboards.** `+lb runs` is everyone's career, as before. `+lb runs tournament` adds up every tournament match in history. All categories work, except coins. The website's Leaderboard page has the same **Overall / Tournaments** switch.
+  `+myrank` shows your place in both, and player pages on the website show both.
+- **Separate overall and tournament leaderboards.** `+lb runs` is everyone's career, as before. The new `+tlb runs` adds up every tournament match in history. All categories work there, except coins.
+- **A Leaderboards menu on the website** with four pages: **Leaderboard**, **Tournament leaderboard**, **Player rankings** and **Tournament rankings**. Old links still work.
 - **`+np` opens a menu.** `+np` with no player sends the captain the menu for their side (the next batter or the next over's bowler), so you can pick from the list. `+np @player` works as before.
 - **Copyable settings.** `+settings` shows each setting's command in grey, for example `+settings rep_run_cap 30`. Tap or click it to copy, change the number and send it.
 
 ### Fixes
 
+- **The website always loads the new look after an update.** Browsers keep the site's files for an hour, so
+  just after an update a page could show the new menu with the old styling. The files are now tied to the bot
+  version, so a new release always loads together.
 - **A rep's runs no longer count for their own stats.** A representative's runs still count for the team and stay on the scorecard. But they no longer go into the rep's career runs, average, highest score, fifties, coins, leaderboards or rankings, and neither do their balls, outs or ducks. A rep's bowling (if reps may bowl) still counts. Matches recorded before this update are not changed.
 
 ---

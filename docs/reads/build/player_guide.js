@@ -218,7 +218,7 @@ doc.bullets([
   "`+me` or `+profile @user`: a profile card with matches, wins, runs, wickets, highest score, hat-tricks, ducks, average, coins, title and badges.",
   "`+stats`: detailed batting, bowling and results. Buttons switch between **Overall**, **Friendly**, **Tournament**, **Per tournament** and **Past matches**. Add `image` or press **🖼️ Image** for a picture card you can share.",
   "`+cmp @a @b`: two players side by side; the better figure in each row is marked.",
-  "`+ml`: your recent matches. `+lb runs`: leaderboards (runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm; add `server` for this server only). Add `tournament` (or `t`) for the **tournament leaderboard**, which adds up every tournament match in history: `+lb runs tournament`. There is no tournament coins board.",
+  "`+ml`: your recent matches. `+lb runs`: leaderboards (runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm; add `server` for this server only). `+tlb runs`: the **tournament leaderboard**, which adds up every tournament match in history (no coins board).",
   "`+setdesc <text>` sets your profile description; `+export` downloads your profile as a file.",
 ]);
 doc.p("Matches shorter than 30 legal balls, abandoned matches and (by default) matches with bot players record no stats.");
@@ -226,9 +226,9 @@ doc.h2("Rankings (ICC style)");
 doc.p("There are two sets of rankings, each with three tables: **batting**, **bowling** and **all-rounder**.");
 doc.table(["Rankings", "Uses", "See them with"], [
   ["Overall (the default)", "Every match: friendlies and tournaments", "`+rankings`, `+rankings bowl`, `+icc ar`"],
-  ["Tournament", "Every tournament match in history, all tournaments combined", "`+rankings tournament`, `+rankings bowl t`"],
+  ["Tournament", "Every tournament match in history, all tournaments combined", "`+trank`, `+trank bowl`"],
 ], [3, 4, 4]);
-doc.p("`+myrank` shows your place in both. The website's Rankings and Leaderboard pages have an **Overall / Tournaments** switch.");
+doc.p("`+myrank` shows your place in both. On the website, the **Leaderboards** menu has four pages: Leaderboard, Tournament leaderboard, Player rankings and Tournament rankings.");
 doc.bullets([
   "**Match points.** Batting points come from your runs, scaled by your strike rate against the average (×0.7 to ×1.4); a fifty adds 10, a hundred 25, and not out adds 10%. Bowling points: 20 per wicket plus half the runs you saved against the average economy; a five-for adds 15, a hat-trick 20, each maiden 2.",
   "**Big games count more.** Knockout ×1.15, semi-final ×1.25, final ×1.4. A win adds 5%.",

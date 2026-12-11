@@ -1,4 +1,4 @@
-"""ICC-style player rankings: +rankings, +myrank and the owner's +rerank.
+"""ICC-style player rankings: +rankings (overall), +trank (tournament), +myrank and the owner's +rerank.
 
 Two scopes: **overall** (every recorded match) and **tournament** (every tournament match, all tournaments
 combined). The ratings are worked out in core/tournament/rankings.py and kept in the `player_rankings` table,
@@ -23,7 +23,16 @@ PER_PAGE = 10
 
 
 def rankings_url(kind: str, scope: str = "overall") -> str:
-    return f"{config.website_url}/#/rankings/{kind}/{scope}" if config.website_url else ""
+    """The website page: #/rankings/<kind> or #/tournament-rankings/<kind>."""
+    if not config.website_url:
+        return ""
+    page = "rankings" if scope == "overall" else "tournament-rankings"
+    return f"{config.website_url}/#/{page}/{kind}"
+
+
+def rankings_command(scope: str) -> str:
+    """The command for one scope's table: +rankings (overall) or +trank (tournament)."""
+    return f"{P}rankings" if scope == "overall" else f"{P}trank"
 
 
 def table_pages(kind: str, rows: list[dict], total: int, scope: str = "overall") -> list[discord.Embed]:
@@ -43,7 +52,7 @@ def table_pages(kind: str, rows: list[dict], total: int, scope: str = "overall")
                          f"• {r['matches']} M • best {r['best_rating']} (#{r['best_rank']})")
         e = theme.embed(f"🏅 {label} rankings",
                         f"-# From {rankings.SCOPE_TEXT[scope]}.\n" + "\n".join(lines), theme.GOLD,
-                        footer=f"{total} ranked • {P}rankings {kind} {other} • {P}myrank")
+                        footer=f"{total} ranked • {rankings_command(scope)} {kind} • {other}: {rankings_command(other)} • {P}myrank")
         url = rankings_url(kind, scope)
         if url:
             e.url = url
@@ -65,12 +74,22 @@ def rankings_commands(bot: commands.Bot):
     db = bot.db
 
     @bot.command(name="rankings", aliases=["ranking", "ranks", "icc", "ratings"],
-                 help="ICC-style player rankings. rankings [batting|bowling|allrounder] [overall|tournament] [text]")
+                 help="The overall ICC-style player rankings (every match). rankings [batting|bowling|allrounder] [text]. "
+                      "Tournament rankings: trank.")
     async def rankings_cmd(ctx: commands.Context, *args):
-        kind, scope, text_only = "batting", "overall", False
+        await show_rankings(ctx, args, "overall")
+
+    @bot.command(name="tournamentrankings", aliases=["trank", "trankings", "tranks", "ticc"],
+                 help="The tournament rankings: every tournament match in history, all tournaments combined. "
+                      "trank [batting|bowling|allrounder] [text]")
+    async def tournament_rankings_cmd(ctx: commands.Context, *args):
+        await show_rankings(ctx, args, "tournament")
+
+    async def show_rankings(ctx: commands.Context, args, scope: str):
+        kind, text_only = "batting", False
         for a in args:
             word = str(a).lower()
-            if word in rankings.SCOPE_ALIASES:
+            if word in rankings.SCOPE_ALIASES:  # still works: +rankings tournament is the same as +trank
                 scope = rankings.SCOPE_ALIASES[word]
                 continue
             word = rankings.KIND_ALIASES.get(word, word)
@@ -155,8 +174,8 @@ def explain_embed() -> discord.Embed:
     s = config.rankings
     return theme.embed("🏅 How the rankings work", (
         "Ratings work a bit like the ICC rankings, in two tables:\n"
-        f"• **Overall** — every recorded match, friendlies and tournaments (`{P}rankings overall`)\n"
-        f"• **Tournament** — every tournament match in history, all tournaments combined (`{P}rankings tournament`)\n\n"
+        f"• **Overall** — every recorded match, friendlies and tournaments (`{P}rankings`)\n"
+        f"• **Tournament** — every tournament match in history, all tournaments combined (`{P}trank`)\n\n"
         "**1. Match points** — every match gives batting points (runs, scaled by strike rate, plus 50 / 100 "
         "bonuses and a little extra for not out) and bowling points (20 per wicket, runs saved against the "
         "average economy, five-fors, hat-tricks, maidens). Knockouts, semi-finals and finals count more, and a win "

@@ -19,7 +19,7 @@ and **owner-controlled economy**, and a website with live scores, tournament pag
 | **Live match control** | Scoreboard that follows the chat, `+np` next player, resume confirmed by both captains, AFK rule (total misses), DMs with the match situation, lobby buttons | `docs/PLAYER_GUIDE.md` |
 | **Match info** | `+mstats` `+timeline` `+prevovers` `+h2h` `+comm` `+squads` `+required`, `+pl` with the match link | `docs/COMMANDS.md` §3 |
 | **Stats** | Overall / friendly / tournament / per-tournament / past matches (`+stats`), **stats picture card**, `+compare` | `docs/COMMANDS.md` §4 |
-| **Rankings & leaderboards** | ICC-style batting / bowling / all-rounder rankings and leaderboards, **overall** (every match) and **tournament** (all tournaments combined) (`+rankings`, `+lb`, `+myrank`, website pages) | `docs/PLAYER_GUIDE.md` (Rankings) |
+| **Rankings & leaderboards** | ICC-style batting / bowling / all-rounder rankings and leaderboards, **overall** (every match) and **tournament** (all tournaments combined) (`+rankings` / `+trank`, `+lb` / `+tlb`, `+myrank`, separate website pages) | `docs/PLAYER_GUIDE.md` (Rankings) |
 | **Webhooks & monitoring** | Error reports with full context, server join/leave and start/stop posts to your channels; quiet terminal; public **status page** and an owner-only **console** (live log, errors, events) on the website | `docs/OWNER_GUIDE.md` §3a |
 | **Owner tools** | `+resetstats`, `+forceend`, `+maintenance`, `+blacklist`, `+botstats`, `+tour takeover` | `docs/OWNER_GUIDE.md` |
 | Every command | Aliases, usage and who may use it | **`docs/COMMANDS.md`**, and the website's **Guide → Commands** |
@@ -122,7 +122,7 @@ cd tests && python -m pytest -q
 |---|---|
 | Everyone | `+help` • `+create` `+join` `+toss` `+start` … • `+profile` `+lb` `+daily` `+shop` • `+matchsheet` |
 | During a match | `+np @player` (captains) • `+pause` / `+resume` (both captains confirm) • `+mstats` `+timeline` `+po` `+h2h` `+comm` `+squads` `+required` `+pl` |
-| Stats | `+stats [@user] [overall\|friendly\|tournament\|tours\|matches] [image]` • `+rankings` • `+myrank` • `+compare @a @b` • `+matchlog` • `+lb` |
+| Stats | `+stats [@user] [overall\|friendly\|tournament\|tours\|matches] [image]` • `+rankings` • `+trank` • `+myrank` • `+compare @a @b` • `+matchlog` • `+lb` • `+tlb` |
 | Reps & subs | `+join rep` • `+sub <out> <in> [rep]` (that team's captain or the bot owner, Yes/No check, never the opponent's players) • `+tour subs on\|off` • `+setrep` • `+settings rep_run_cap 30` |
 | CPU players | `+cpu add [A\|B] [n]` • `+cpu remove <name\|all>` (host, friendly lobbies) |
 | Tournaments | `+tour` (overview) • `+tour panel` (buttons) • `+tour table` / `fixtures` / `bracket` (with pictures) • `+tour help` • `+tm <match number>` marks a lobby as a tournament match |

@@ -286,7 +286,7 @@ doc.bullets([
   "`economy/profiles.py`: profiles, coins and match recording. Profile columns use the HandCricket bot's names (`matches_played`, `runs`, `wickets`, `batting_average` = runs / wickets_lost, `match_log`…), so `+exportprofile` and the owner's `+importprofile` work with HandCricket JSON.",
   "`ui/player_stats.py`: the scopes **Overall** (the profile), **Friendly** and **Tournament** (from `player_match_stats` joined to `matches.tournament_id`, added up with `tournament.logic.aggregate_players()`), **Per tournament** and **Past matches**. `StatsView` switches with buttons; its **Image** button calls `card_file()`, which renders `ui/stats_image.render_stats_card()` in a worker thread.",
   "`aggregate_player()` skips the **batting** of a representative (`rep` on the batting row): a rep's runs count for the team and the scorecard, but not for their profile, coins, `player_match_stats`, leaderboards or rankings. Their bowling still counts. Old records are not recomputed.",
-  "Leaderboards (`commands/economy.py`, website `api/leaderboard.js`): **overall** sorts `profiles`; **tournament** sorts the same column names from a SQL sum over `player_match_stats` joined to `matches` with a `tournament_id` (`TOURNAMENT_TOTALS_SQL` / `TOURNAMENT_TOTALS`). There is no tournament coins board.",
+  "Leaderboards (`commands/economy.py`, website `api/leaderboard.js`): **overall** (`+lb`, `#/leaderboard`) sorts `profiles`; **tournament** (`+tlb`, `#/tournament-leaderboard`) sorts the same column names from a SQL sum over `player_match_stats` joined to `matches` with a `tournament_id` (`TOURNAMENT_TOTALS_SQL` / `TOURNAMENT_TOTALS`). There is no tournament coins board.",
   "`economy/settings.py`: amounts and switches the owner can change live (`+eco config`), stored in `bot_settings` with config.toml as defaults.",
   "`economy/shop.py`: the cosmetic catalogue (titles, colours, badges). Coins never affect a match.",
   "Rewards (config `[economy]`): participation, win/draw/tie, per run, per wicket, fifty, hundred, five-for, hat-trick, POTM; daily (with streak bonus) and weekly.",
@@ -311,7 +311,7 @@ doc.table(["Module", "Role"], [
 ], [4, 8], { mono: [0] });
 doc.p("Formats: league, pools then knockout, or knockout. Tournament matches are normal matches marked with `MatchInstance.tournament` (saved with the match); the lobby admits only the two teams' players and uses the tournament's rules. Drawn knockout matches use the first-innings lead by default.");
 doc.h2("Rankings formula (tournament/rankings.py)");
-doc.p("There are two **scopes**, worked out the same way from different lines of `player_match_stats`: **overall** (every match with stats) and **tournament** (lines whose match has a `tournament_id`, all tournaments combined). `compute_all()` runs `compute()` once per scope. In `player_rankings`, tournament rows keep the plain kind and overall rows are stored as `overall:<kind>` (`stored_kind()` / `split_kind()`), so older website code still reads the tournament tables. `table()`, `for_player()` and `counts()` take a `scope`; `+rankings` and the website default to overall.");
+doc.p("There are two **scopes**, worked out the same way from different lines of `player_match_stats`: **overall** (every match with stats) and **tournament** (lines whose match has a `tournament_id`, all tournaments combined). `compute_all()` runs `compute()` once per scope. In `player_rankings`, tournament rows keep the plain kind and overall rows are stored as `overall:<kind>` (`stored_kind()` / `split_kind()`), so older website code still reads the tournament tables. `table()`, `for_player()` and `counts()` take a `scope`. `+rankings` shows the overall tables and `+trank` the tournament ones; the website has a page for each (`#/rankings`, `#/tournament-rankings`).");
 doc.steps([
   "**Match points.** Batting: runs × a strike-rate factor (player SR ÷ average SR of all matches in that scope, kept between 0.7 and 1.4) + 10 for a fifty, 25 for a hundred, +10% if not out. Bowling: 20 per wicket + half the runs saved against the average economy + 15 for five wickets + 20 for a hat-trick + 2 per maiden, never below 0. Both × the stage weight (knockout 1.15, semi 1.25, final 1.4) and × 1.05 for a win.",
   "**Weighted average.** Each older match counts `match_decay` (0.9) times the next; a match counts half once `half_life_days` (180) old.",
@@ -363,7 +363,7 @@ doc.h2("Pages");
 doc.table(["Route", "Page"], [
   ["#/", "Live matches, tournaments, recent results, leaders"],
   ["#/results, #/match/<id>", "Finished matches; full scorecard, commentary and squads"],
-  ["#/leaderboard, #/rankings/<kind>, #/player/<id>", "Leaders, ICC-style rankings, player pages"],
+  ["#/leaderboard, #/tournament-leaderboard, #/rankings/<kind>, #/tournament-rankings/<kind>, #/player/<id>", "Leaders and ICC-style rankings (overall and tournament pages), player pages"],
   ["#/guide, #/guide/features, #/guide/commands[/<name>], #/guide/rules (#/rules)", "The Guide: how to play, features, every public command (from assets/guide.json), rules"],
   ["#/tournaments, #/tournament/<id>, #/dashboard, #/admin", "Tournament directory and pages; My tournaments and Manage (logged in); owner panel"],
   ["#/status, #/status/console|errors|events", "Public status page; owner console"],

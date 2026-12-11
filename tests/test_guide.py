@@ -40,3 +40,16 @@ def test_guide_matches_registered_commands():
     public = {c.name for c in set(cmds.values()) if not c.hidden}
     assert public - listed == set(), f"public commands missing from the guide: {sorted(public - listed)}"
     assert len(g["features"]) >= 6 and all(f["title"] and f["points"] for f in g["features"])
+
+
+def test_website_asset_links_carry_the_bot_version():
+    """Browsers keep /assets/ files for an hour (vercel.json). The ?v= on every stylesheet and script link must be
+    the bot version, so a release never pairs the new page with an old stylesheet or script."""
+    import re
+    from core.version import __version__
+    with open(os.path.join(os.path.dirname(GUIDE), "..", "index.html"), encoding="utf-8") as f:
+        html = f.read()
+    links = re.findall(r'(?:href|src)="(/assets/[^"]+\.(?:css|js)[^"]*)"', html)
+    assert len(links) >= 5, links
+    stale = [l for l in links if not l.endswith(f"?v={__version__}")]
+    assert not stale, f"change ?v= to {__version__} in index.html: {stale}"

@@ -277,12 +277,14 @@ Advanced settings: `innings_overs`, `follow_on_pct`, `min_declare_overs`, `ball_
 |---|---|
 | `+profile [@user]` / `+me` | Profile card: matches, wins, runs, wickets, highest, hat-tricks, ducks, average, coins |
 | `+userstats [@user] [scope] [image]` / `+stats` | Detailed batting, bowling and results. Buttons switch between **Overall**, **Friendly**, **Tournament**, **Per tournament** and **Past matches** (scope words: `overall`, `friendly`, `tournament`, `tours`, `matches`). Add `image`, or press **🖼️ Image**, for a picture card |
-| `+rankings [batting\|bowling\|allrounder] [overall\|tournament]` / `+icc` | Player rankings, overall or tournament, as a picture and a list (see "Rankings" below) |
+| `+rankings [batting\|bowling\|allrounder]` / `+icc` | The overall player rankings (every match), as a picture and a list (see "Rankings" below) |
+| `+trank [batting\|bowling\|allrounder]` | The tournament rankings (every tournament match, all tournaments combined) |
 | `+myrank [@user]` | Your three rankings, rating, movement and best ever |
 | `+compare @a [@b] [overall\|friendly\|tournament]` / `+cmp` | Two players side by side; the better figure of each row is marked |
 | `+matchlog [@user]` / `+ml` | Recent matches |
 | `+analysis [@player] [bat\|bowl] [match]` / `+an` | Input analysis (§6a) |
-| `+lb <category> [tournament] [server]` | Leaderboards: runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm. Overall by default; `tournament` = every tournament match, all tournaments combined |
+| `+lb <category> [server]` | The overall leaderboard: runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm |
+| `+tlb <category> [server]` | The tournament leaderboard: every tournament match, all tournaments combined (no coins) |
 | `+setdesc <text>` | Profile description |
 | `+exportprofile` | Download your profile (HandCricket JSON format) |
 
@@ -327,12 +329,13 @@ saved at the end of each match from version 2.3.0 on, including friendlies again
 
 The rankings work like the ICC's. There are two tables, each with batting, bowling and all-rounder rankings:
 
-* **Overall** (`+rankings`, `+rankings bowl`): **every match** you have played, friendlies and tournaments.
-* **Tournament** (`+rankings tournament`, `+rankings bowl t`): **every tournament match in history**, all
+* **Overall rankings** (`+rankings`, `+rankings bowl`): **every match** you have played, friendlies and tournaments.
+* **Tournament rankings** (`+trank`, `+trank bowl`): **every tournament match in history**, all
   tournaments combined. Friendlies never count here.
 
-The leaderboards have the same two views: `+lb runs` (overall) and `+lb runs tournament`. `+myrank` shows
-your place in both tables. The website has an **Overall / Tournaments** switch on both pages.
+There are two leaderboards in the same way: the **overall leaderboard** (`+lb runs`) and the **tournament
+leaderboard** (`+tlb runs`). `+myrank` shows your place in both rankings. On the website, the
+**Leaderboards** menu has all four pages: Leaderboard, Tournament leaderboard, Rankings and Tournament rankings.
 
 How a rating is worked out (the same in both tables):
 

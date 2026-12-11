@@ -114,6 +114,13 @@ async def test_rankings_after_tournament_matches_and_commands():
     assert "Tournament batting rankings" in msg.text() and msg.files[0].filename == "rankings-tournament-batting.png"
     await w.cmd("rankings", admin, ch, "bowl", "t", "text")
     assert "Tournament bowling rankings" in last(ch) and not ch.messages[-1].files
+    # the tournament rankings have their own command, +trank
+    await w.cmd("trank", admin, ch)
+    msg = ch.messages[-1]
+    assert "Tournament batting rankings" in msg.text() and msg.files[0].filename == "rankings-tournament-batting.png"
+    assert "trank batting" in msg.text() and "overall: +rankings" in msg.text(), msg.text()
+    await w.cmd("tournamentrankings", admin, ch, "ar", "text")
+    assert "Tournament all-rounder rankings" in last(ch) or "Nobody is ranked" in last(ch), last(ch)
     # both scopes are stored: tournament under the plain kind, overall under "overall:<kind>"
     assert await rankings.table(w.db, "batting", scope="overall")
     assert {r["userid"] for r in await rankings.table(w.db, "batting", scope="tournament")}
@@ -121,6 +128,11 @@ async def test_rankings_after_tournament_matches_and_commands():
     await w.cmd("lb", admin, ch, "runs", "tournament")
     assert "Tournament most runs" in last(ch) and "L1" in last(ch), last(ch)
     await w.cmd("lb", admin, ch, "coins", "tournament")
+    assert "aren't earned per tournament" in last(ch)
+    # ... and its own command, +tlb
+    await w.cmd("tlb", admin, ch, "runs")
+    assert "Tournament most runs" in last(ch) and "L1" in last(ch) and "tlb runs" in last(ch), last(ch)
+    await w.cmd("tlb", admin, ch, "coins")
     assert "aren't earned per tournament" in last(ch)
     await w.cmd("leaderboard", admin, ch, "wickets")
     assert "Most wickets" in last(ch) and "every recorded match" in last(ch)

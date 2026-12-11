@@ -87,12 +87,14 @@ The card shows the tournament name, match number and stage for tournament fixtur
 |---|---|---|
 | `+profile [@user]` | `me` | Profile card |
 | `+userstats [@user] [scope] [image]` | `us`, `stats` | Batting, bowling and results. Buttons switch between **Overall** (career), **Friendly**, **Tournament** (all tournaments), **Per tournament** (one line each) and **Past matches**. Scope words: `overall`, `friendly`, `tournament`, `tours`, `matches`. Add `image` (or `card`, `pic`), or press **🖼️ Image**, for a PNG stats card with the player's rankings |
-| `+rankings [batting\|bowling\|allrounder] [overall\|tournament] [text]` | `ranking`, `ranks`, `icc`, `ratings` | ICC-style rankings with a PNG table (`text` = no picture). **Overall** (the default) uses every match; **tournament** (`t`, `tour`) uses every tournament match in history, all tournaments combined. `+rankings how` explains the rating. Kind words: `bat`, `bowl`, `ar`, `all`. Example: `+rankings bowl tournament` |
+| `+rankings [batting\|bowling\|allrounder] [text]` | `ranking`, `ranks`, `icc`, `ratings` | The **overall** ICC-style rankings, from every match, with a PNG table (`text` = no picture). `+rankings how` explains the rating. Kind words: `bat`, `bowl`, `ar`, `all`. Example: `+rankings bowl` |
+| `+trank [batting\|bowling\|allrounder] [text]` | `tournamentrankings`, `trankings`, `tranks`, `ticc` | The **tournament** rankings, from every tournament match in history, all tournaments combined. Example: `+trank ar`. (`+rankings bowl tournament` gives the same table.) |
 | `+myrank [@user]` | `myranking`, `mr`, `rating` | A player's batting, bowling and all-rounder rank, rating, movement, best rating and best rank, in both tables (overall and tournament) |
 | `+compare @a [@b] [overall\|friendly\|tournament]` | `cmp` | Two players side by side. With one mention you are compared with them |
 | `+matchlog [@user]` | `ml`, `history` | Recent matches |
 | `+analysis [@player] [bat\|bowl] [match]` | `an`, `analyse`, `analyze` | Input analysis: how often they pick each number, runs and outs on each, favourite number, repeats, "after X they pick Y" patterns, style and tips. Looks at their saved matches (the last 50) plus the match in play here; `match` = this match only. Two pages: batting and bowling. Example: `+an @Sam bowl` |
-| `+leaderboard [category] [tournament] [server]` | `lb`, `top` | runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm. **Overall** (the default) is everyone's career; add `tournament` (`t`) for every tournament match, all tournaments combined (no coins board there). `server` = this server's members only. Example: `+lb wickets tournament` |
+| `+leaderboard [category] [server]` | `lb`, `top` | The **overall** leaderboard, everyone's career from every match: runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm. `server` = this server's members only. Example: `+lb wickets server` |
+| `+tlb [category] [server]` | `tournamentleaderboard`, `tleaderboard`, `ttop` | The **tournament** leaderboard: every tournament match in history, all tournaments combined. Same categories except coins. Example: `+tlb wickets`. (`+lb wickets tournament` gives the same board.) |
 | `+setdesc <text>` | `description`, `bio` | Profile description |
 | `+exportprofile` | `export` | Your profile as HandCricket JSON |
 

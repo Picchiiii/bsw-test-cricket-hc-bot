@@ -69,7 +69,8 @@ does not match `https://<your-site>/api/auth` exactly (check `SITE_URL` if you u
 |---|---|---|
 | `/#/` | everyone | Live matches, **tournaments being played** (progress, MVP), **coming-up fixtures**, latest results, leaders, totals |
 | `/#/results` `/#/match/<id>` | everyone | All results; full scorecards and commentary |
-| `/#/leaderboard/<sort>[/overall\|tournament]` | everyone | runs, wickets, wins, average, **strikerate**, highest, **fifties**, sixes, **fours**, **economy**, **fivefors**, hattricks, potm, coins. **Overall** (career, every match) or **Tournaments** (every tournament match, all tournaments combined; no coins). API: `/api/leaderboard?sort=runs&scope=tournament` |
+| `/#/leaderboard/<sort>` | everyone | The **overall leaderboard** (career, every match): runs, wickets, wins, average, **strikerate**, highest, **fifties**, sixes, **fours**, **economy**, **fivefors**, hattricks, potm, coins. API: `/api/leaderboard?sort=runs` |
+| `/#/tournament-leaderboard/<sort>` | everyone | The **tournament leaderboard**: every tournament match in history, all tournaments combined; the same boards except coins. API: `/api/leaderboard?sort=runs&scope=tournament` |
 | `/#/player/<id>` | everyone | Career figures, **ranking cards**, **friendly v tournament split**, **one line per tournament**, form, recent matches (tagged friendly/tournament) |
 | `/#/guide` | everyone | **Guide**: How to play (step by step), Features, Commands (every public command, searchable; `/#/guide/commands/<name>` opens one) and Rules. Commands and features come from `assets/guide.json` |
 | `/#/rules` (`/#/guide/rules`) | everyone | **Rules**: game rules, AFK, results, reps/subs, tournament rules |
@@ -77,7 +78,8 @@ does not match `https://<your-site>/api/auth` exactly (check `SITE_URL` if you u
 | `/#/tournament/<id>` | everyone (members only if `public` is off) | Overview, table (points bar, NRR, for/against, Q badges, **Download as image**), fixtures, **bracket line diagram**, teams, stats |
 | `/#/tournament/<id>/manage` | organisers | Run the tournament |
 | `/#/dashboard` | logged in | My tournaments, my servers, create (servers where you have **Administrator**) |
-| `/#/rankings/<kind>[/overall\|tournament]` | everyone | ICC-style **batting / bowling / all-rounder rankings**, **Overall** (every match) or **Tournaments** (every tournament match, all tournaments combined), with movement and best rating. The player page shows both. API: `/api/leaderboard?rankings=batting&scope=tournament` |
+| `/#/rankings/<kind>` | everyone | The **overall** ICC-style **batting / bowling / all-rounder rankings** (every match), with movement and best rating. API: `/api/leaderboard?rankings=batting` |
+| `/#/tournament-rankings/<kind>` | everyone | The **tournament rankings**: every tournament match in history, all tournaments combined. The player page shows both. API: `/api/leaderboard?rankings=batting&scope=tournament`. The four pages are in the **Leaderboards** menu; old links ending in `/tournament` still work |
 | `/#/status` | everyone | **Status page**: bot online/offline, uptime, version, latency, every system, 90-day uptime bars, recent restarts |
 | `/#/status/console` `/errors` `/events` | bot owner (`OWNER_IDS`) | **Owner console**: live log tail, error reports with traceback and context (Resolve/Reopen), events, bot process details |
 | `/#/admin` | bot owner (`OWNER_IDS`) | Server whitelist, wallets, economy settings |
