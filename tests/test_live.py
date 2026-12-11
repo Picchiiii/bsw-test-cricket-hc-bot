@@ -185,3 +185,30 @@ async def test_np_without_a_player_opens_the_menu_for_the_captains_side():
     out = await say(w, "nextbowl", bowl_cap, ch)
     assert "Select your next bowler" in out or "already open" in out, out
     await stop(w, mi)
+
+
+@run
+async def test_web_gives_the_match_page_link_here_or_from_another_channel():
+    from core.config import config
+    site = config.website_url
+    w, ch, mi, a, b = await new_match(Switch())
+    url = f"{site}/#/match/{mi.match_id}"
+    n = len(ch.messages)
+    await w.cmd("web", a[0], ch)
+    msg = next(m for m in ch.messages[n:] if m.embeds and m.embeds[0].title.startswith("🌐"))
+    assert msg.embeds and url in msg.text() and msg.embeds[0].url == url, msg.text()
+    assert any(getattr(c, "url", None) == url for c in msg.view.children), "an Open match page button"
+    # from another channel: the match the player is in; an outsider gets the live scores page
+    other = w.channel()
+    await w.cmd("website", a[0], other)
+    assert url in last(other) and f"<#{ch.id}>" in last(other), last(other)
+    outsider = make_players(w, ["Zed"])[0]
+    await w.cmd("matchlink", outsider, other)
+    assert "aren't playing in one" in last(other) and f"{site}/#/" in last(other)
+    # with no website set up it says so (config is frozen, so set it the way the loader does)
+    object.__setattr__(config, "website_url", "")
+    try:
+        assert "no website" in await say(w, "url", a[0], ch)
+    finally:
+        object.__setattr__(config, "website_url", site)
+    await stop(w, mi)

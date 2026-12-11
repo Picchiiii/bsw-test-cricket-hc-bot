@@ -9,6 +9,8 @@ from core.backend.instance import MatchInstance, player_busy_elsewhere
 from core.backend.instance import join_segregate_player
 from core.backend.lobby import lobby_embed
 from core.ui import theme
+from core.backend import match_settings
+from core.backend.views.settings_view import SettingsView
 
 logger = logging.getLogger(__name__)
 G = config.game
@@ -390,23 +392,6 @@ def host(bot: commands.Bot):
         else:
             await ctx.send("Only the host can set the match days.")
 
-    SETTINGS = {
-        "innings_overs": ("Max overs in one innings (0 = unlimited, default = overs per day)", 0, 450),
-        "follow_on_pct": ("Follow-on if 2nd innings < this % of the 1st", 0, 100),
-        "min_declare_overs": ("Overs before a declaration is allowed", 0, 90),
-        "ball_timeout": ("Seconds to pick a number", 10, 120),
-        "selection_timeout": ("Seconds for captains to pick players", 10, 120),
-        "afk_max_strikes": ("Missed balls before AFK action", 1, 10),
-        "max_no_balls_per_over": ("No-balls in an over before the bowler is changed (0 = off)", 0, 10),
-        "last_man_bats": ("1 = last batter bats alone, 0 = innings ends with one batter left", 0, 1),
-        "rep_run_cap": ("Most runs a rep (R) may score in one innings (0 = no cap)", 0, 500),
-        "rep_can_bowl": ("1 = reps may bowl, 0 = reps never bowl", 0, 1),
-        "rep_retire_counts_wicket": ("1 = a rep reaching the cap is retired out (wicket), 0 = retired not out", 0, 1),
-        "max_reps_per_team": ("Most reps per team (0 = no limit)", 0, 11),
-        "max_subs_per_team": ("Most substitutions per team during the match (0 = no limit)", 0, 11),
-    }
-    BOOL_SETTINGS = {"last_man_bats", "rep_can_bowl", "rep_retire_counts_wicket"}
-
     @bot.command(name="settings", aliases=["set"], help="Host: view or change advanced match settings.")
     @commands.guild_only()
     async def match_settings_cmd(ctx: commands.Context, key: str = None, value: int = None):
@@ -415,42 +400,17 @@ def host(bot: commands.Bot):
             await no_match(ctx)
             return
         if key is None:
-            p = config.prefix
-            e = theme.embed("⚙️ Match settings", (
-                f"Tap or click a grey command to copy it, change the number, and send it.\n"
-                f"Example: `{p}settings rep_run_cap 50`"), theme.BLUE)
-            for k, (desc, lo, hi) in SETTINGS.items():
-                cur = mi.match_settings.get(k)
-                if k in BOOL_SETTINGS:
-                    cur = int(bool(cur))
-                shown, value = cur, cur
-                if k == "innings_overs" and cur is None:
-                    value = mi.match_settings['overs'] or 0
-                    shown = f"{mi.match_settings['overs'] or '='} (overs per day)"
-                e.add_field(name=f"{k} = {shown}",
-                            value=f"{desc} ({lo}-{hi})\n`{p}settings {k} {value}`", inline=False)
-            e.set_footer(text=theme.footer_text(f"Host only, before the start • {p}settings <name> <value>"))
-            await ctx.send(embed=e)
+            view = SettingsView(mi)
+            view.message = await ctx.send(embed=match_settings.settings_embed(mi), view=view)
             return
-        if ctx.author != mi.host:
-            await ctx.send("Only the host can change settings.")
+        problem = match_settings.change_problem(mi, ctx.author)
+        if problem:
+            await ctx.send(problem)
             return
-        if mi.game_started:
-            await match_already_started(ctx)
-            return
-        if await tournament_fixed(ctx, mi, "the match rules"):
-            return
-        key = key.lower()
-        if key not in SETTINGS or value is None:
+        if key.lower() not in match_settings.SETTINGS or value is None:
             await ctx.send(f"Usage: `{config.prefix}settings <name> <value>` — names: "
-                           + ", ".join(f"`{k}`" for k in SETTINGS))
+                           + ", ".join(f"`{k}`" for k in match_settings.SETTINGS)
+                           + f". Or type `{config.prefix}settings` and press **⚙️ Change a setting**.")
             return
-        desc, lo, hi = SETTINGS[key]
-        if not lo <= value <= hi:
-            await ctx.send(f"`{key}` must be between {lo} and {hi}.")
-            return
-        mi.match_settings[key] = bool(value) if key in BOOL_SETTINGS else value
-        if key == "min_declare_overs":
-            mi.min_declare_overs = value
-        persist(mi)
-        await ctx.send(f"⚙️ `{key}` set to **{value}**.")
+        _, text = match_settings.apply_setting(mi, key, value)
+        await ctx.send(text)

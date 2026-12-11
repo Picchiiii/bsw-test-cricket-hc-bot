@@ -40,6 +40,49 @@ class Select(Item):
         self.disabled = disabled
 
 
+class TextInput(Item):
+    """A text box in a Modal. Tests set .value before calling the modal's on_submit."""
+    def __init__(self, *, label, style=1, placeholder=None, default=None, required=True, min_length=None,
+                 max_length=None, row=None):
+        super().__init__(row)
+        if len(str(label)) > 45:
+            raise ValueError("text input label > 45")
+        if placeholder is not None and len(str(placeholder)) > 100:
+            raise ValueError("text input placeholder > 100")
+        if default is not None and max_length is not None and len(str(default)) > max_length:
+            raise ValueError("text input default longer than max_length")
+        self.label = label
+        self.style = style
+        self.placeholder = placeholder
+        self.default = default
+        self.required = required
+        self.min_length = min_length
+        self.max_length = max_length
+        self.value = default or ""
+
+
+class Modal:
+    """A pop-up form: up to 5 text inputs. Like discord.py, subclasses override on_submit."""
+    def __init__(self, *, title, timeout=None, custom_id=None):
+        if len(str(title)) > 45:
+            raise ValueError("modal title > 45")
+        self.title = title
+        self.timeout = timeout
+        self.children = []
+
+    def add_item(self, item):
+        if len(self.children) >= 5:
+            raise ValueError("a modal has at most 5 inputs")
+        if not isinstance(item, TextInput):
+            raise TypeError("modals hold text inputs")
+        item.view = self
+        self.children.append(item)
+        return self
+
+    async def on_submit(self, interaction):
+        pass
+
+
 def button(*, label=None, style=2, emoji=None, row=None, disabled=False, custom_id=None):
     def deco(func):
         func.__discord_ui_button__ = dict(label=label, style=style, emoji=emoji, row=row, disabled=disabled)

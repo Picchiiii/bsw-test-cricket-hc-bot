@@ -8,6 +8,7 @@ from core.backend.game import Game
 from core.backend.permissions import can_control, can_pause, can_resume, is_bot_owner
 from core.config import config
 from core.ui import theme
+from core.backend.views.utilites_view import MatchLinksView
 from core.ui.cards import innings_card_embed, InningsView
 from core.backend.cpu import is_cpu
 
@@ -103,6 +104,31 @@ def match(bot: commands.Bot):
         problem = await run_toss(mi, ctx.channel, ctx.author)
         if problem:
             await ctx.send(problem)
+
+    @bot.command(name="web", aliases=["website", "matchlink", "url"],
+                 help="The website link of the match in this channel (or the match you are playing in).")
+    async def web(ctx: commands.Context, *args):
+        mi = get_match(ctx) if ctx.guild is not None else None
+        if mi is None or mi.phase == "finished":
+            # not in a match channel: the match this player is in, in any channel
+            mi = next((m for m in getattr(ctx.bot, "active_matches", {}).values()
+                       if ctx.author in m.players and m.phase != "finished"), None)
+        if not config.website_url:
+            await ctx.send("This bot has no website set up.")
+            return
+        if mi is None:
+            await ctx.send(f"There's no match going on in this channel, and you aren't playing in one.\n"
+                           f"Live scores of every match: <{config.website_url}/#/>")
+            return
+        url = theme.match_url(mi.match_id)
+        teams = f"{mi.team_settings['Team A name']} v/s {mi.team_settings['Team B name']}"
+        where = "" if mi.channel.id == ctx.channel.id else f" in <#{mi.channel.id}>"
+        e = discord.Embed(title=f"🌐 {teams}", url=url, color=theme.GOLD,
+                          description=f"The match page{where}: live score, full scorecard and commentary.\n{url}")
+        if not mi.game_started:
+            e.description += "\n-# The page fills in once the match starts."
+        e.set_footer(text=f"Match ID {mi.match_id}")
+        await ctx.send(embed=e, view=MatchLinksView(mi, label="Open match page"))
 
     @bot.command(name="start", help="Start the ongoing match in the channel.", aliases=["s"])
     @commands.guild_only()

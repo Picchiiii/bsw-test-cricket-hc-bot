@@ -59,6 +59,11 @@ class Colour:
 Color = Colour
 
 
+class TextStyle:
+    short = 1
+    paragraph = long = 2
+
+
 class ButtonStyle:
     primary = blurple = 1
     secondary = grey = gray = 2
@@ -251,6 +256,7 @@ class Message:
         self.edits = 0
         self.created_at = utils.utcnow()
         self.attachments = []
+        self.reference = None
         self.guild = getattr(channel, "guild", None)
         self.jump_url = f"https://discord.com/channels/{getattr(self.guild, 'id', '@me')}/{channel.id}/{self.id}"
 
@@ -284,7 +290,9 @@ class Message:
         await asyncio.sleep(0)
 
     async def reply(self, content=None, **kwargs):
-        return await self.channel.send(content, **kwargs)
+        msg = await self.channel.send(content, **kwargs)
+        msg.reference = self          # which message it answers
+        return msg
 
     async def add_reaction(self, emoji):
         self.reactions.append(emoji)
@@ -482,7 +490,13 @@ class _Response:
         self._mark()
         if embed is not None:
             embed.validate()
-        self.sent.append({"content": content, "embed": embed, "ephemeral": ephemeral})
+        self.sent.append({"content": content, "embed": embed, "ephemeral": ephemeral, "view": view})
+
+    async def send_modal(self, modal):
+        self._mark()
+        if not modal.children:
+            raise HTTPException(message="a modal needs at least one input")
+        self.modal = modal
 
     async def edit_message(self, *, content=..., embed=..., view=..., **kwargs):
         self._mark()

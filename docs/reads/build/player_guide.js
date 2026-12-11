@@ -136,7 +136,7 @@ doc.table(["To do this", "Type"], [
   ["Delete the lobby or abandon the match", "`+yeet`"],
 ], [6, 5]);
 doc.h2("Advanced settings");
-doc.p("Type `+settings` to see every rule and its value, and `+settings <name> <value>` to change one before the start. Under each rule the list shows its command in grey, for example `+settings rep_run_cap 30`: tap or click it to copy it, change the number and send it. On/off settings take 1 or 0. In tournament matches the tournament decides, and these are locked.");
+doc.p("Type `+settings` to see every rule and its value, and `+settings <name> <value>` to change one before the start. The host can also press **⚙️ Change a setting** under the list: only the host sees a button for each setting, and pressing one opens a form with the current value. Type the new value and press **Submit**. A wrong value is explained only to the host; a change is announced as a reply to the settings list, and the list updates. On/off settings take 1 or 0. In tournament matches the tournament decides, and these are locked.");
 doc.table(["Setting", "What it controls"], [
   ["innings_overs", "Most overs in one innings (0 = no limit)"],
   ["follow_on_pct", "The follow-on is offered below this % of the first innings score"],
@@ -201,6 +201,7 @@ doc.h2("Live information");
 doc.p("The **live scoreboard** in the channel updates after every ball: score, run rate, lead or target, the batter and bowler, this over, fall of wickets and overs left today. When the score changes it moves back to the bottom of the chat (at most every 20 seconds) so it never scrolls away. Its **Match page** button opens the match on the website. Its **Bat** and **Bowl** buttons show the last 6 inputs of the batter or bowler in now: what they picked, what the other player picked and what happened, with the wicket ball marked. Only you see the list.");
 doc.table(["Command", "Shows"], [
   ["+score", "The live scoreboard again"],
+  ["+web", "The website link of the match (live score, scorecard, commentary)"],
   ["+pl", "Teams, score, situation, squads and every setting"],
   ["+req", "Runs needed, wickets left, overs left today and in the match"],
   ["+xi", "Both XIs: who has batted, who is yet to bat, bowling figures"],

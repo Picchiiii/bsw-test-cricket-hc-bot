@@ -296,14 +296,53 @@ async def test_server_admins_set_a_custom_prefix_and_the_global_one_keeps_workin
 
 
 @run
-async def test_settings_list_shows_a_copyable_command_for_each_setting():
-    from core.config import config
+async def test_settings_button_picker_and_form_change_a_setting():
+    import discord
+    from core.backend.match_settings import SETTINGS
+    from core.backend.views.settings_view import SettingsView, SettingPickView
     w, ch, p, mi = await lobby(2)
-    await w.cmd("settings", p[1], ch)
-    e = ch.messages[-1].embeds[0]
-    values = {f.name.split(" = ")[0]: f.value for f in e.fields}
-    cap = mi.match_settings["rep_run_cap"]
-    assert f"`{config.prefix}settings rep_run_cap {cap}`" in values["rep_run_cap"]
-    assert all(f"`{config.prefix}settings {k} " in v for k, v in values.items()), values
-    await w.cmd("settings", p[0], ch, "nope")
+    host, other = p[0], p[1]
+    await w.cmd("settings", other, ch)
+    settings_msg = ch.messages[-1]
+    assert isinstance(settings_msg.view, SettingsView)
+    assert {f.name.split(" = ")[0] for f in settings_msg.embeds[0].fields} >= {"rep_run_cap", "ball_timeout"}
+    # only the host may open the picker; everyone else is told so, privately
+    inter = await w.click(settings_msg, other, "Change a setting")
+    sent = inter.response.sent[-1]
+    assert sent["ephemeral"] and "Only the host" in sent["content"]
+    inter = await w.click(settings_msg, host, "Change a setting")
+    sent = inter.response.sent[-1]
+    assert sent["ephemeral"] and isinstance(sent["view"], SettingPickView)
+    picker = sent["view"]
+    assert [b.label for b in picker.children] == list(SETTINGS)
+
+    async def submit(key, typed):
+        btn = next(b for b in picker.children if b.label == key)
+        press = discord.Interaction(user=host.member, channel=ch, client=w.bot)
+        await btn.callback(press)
+        modal = press.response.modal
+        assert modal.title == f"Change {key}" and modal.value_box.default == str(mi.match_settings[key])
+        modal.value_box.value = typed
+        done = discord.Interaction(user=host.member, channel=ch, client=w.bot)
+        n = len(ch.messages)
+        await modal.on_submit(done)
+        return done.response.sent[-1], ch.messages[n:]
+
+    # a wrong value: only the host is told, nothing is posted, nothing changes
+    old = mi.match_settings["rep_run_cap"]
+    reply, posted = await submit("rep_run_cap", "9999")
+    assert reply["ephemeral"] and "between" in reply["content"] and not posted
+    reply, posted = await submit("rep_run_cap", "lots")
+    assert "whole number" in reply["content"] and not posted and mi.match_settings["rep_run_cap"] == old
+    # a good value: the host is told, the channel gets a reply to the settings message, and the list updates
+    reply, posted = await submit("rep_run_cap", "50")
+    assert reply["ephemeral"] and "set to **50**" in reply["content"]
+    assert mi.match_settings["rep_run_cap"] == 50
+    assert len(posted) == 1 and posted[0].reference is settings_msg, posted
+    assert "changed **rep_run_cap** to **50**" in posted[0].content
+    assert any(f.name == "rep_run_cap = 50" for f in settings_msg.embeds[0].fields)
+    # the typed command still works, with the same checks
+    await w.cmd("settings", other, ch, "rep_run_cap", 10)
+    assert "Only the host" in last(ch) and mi.match_settings["rep_run_cap"] == 50
+    await w.cmd("settings", host, ch, "nope")
     assert "`rep_run_cap`" in last(ch)

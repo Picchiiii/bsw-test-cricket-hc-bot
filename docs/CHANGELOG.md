@@ -16,10 +16,13 @@ The bot's version is in `core/version.py`, and `+botstats` shows it. Each comman
 - **Separate overall and tournament leaderboards.** `+lb runs` is everyone's career, as before. The new `+tlb runs` adds up every tournament match in history. All categories work there, except coins.
 - **A Leaderboards menu on the website** with four pages: **Leaderboard**, **Tournament leaderboard**, **Player rankings** and **Tournament rankings**. Old links still work.
 - **`+np` opens a menu.** `+np` with no player sends the captain the menu for their side (the next batter or the next over's bowler), so you can pick from the list. `+np @player` works as before.
-- **Copyable settings.** `+settings` shows each setting's command in grey, for example `+settings rep_run_cap 30`. Tap or click it to copy, change the number and send it.
+- **Change settings with buttons.** Under `+settings` the host can press **⚙️ Change a setting**. Only the host sees a button for each setting; pressing one opens a form with the current value. Type the new value and press **Submit**. If the value is wrong, only the host is told why. If it's right, the bot replies to the settings message, for example "⚙️ @Sam changed **rep_run_cap** to **50**", and the list updates. `+settings <name> <value>` still works.
 
 ### Fixes
 
+- **`+web` gives the match's website link.** Type `+web` (or `+website`) in a match channel to get the
+  link to that match's page, with an **Open match page** button. Anywhere else, even in DMs, it gives the link
+  of the match you are playing in. It no longer clashes with `+t` (the toss).
 - **The website always loads the new look after an update.** Browsers keep the site's files for an hour, so
   just after an update a page could show the new menu with the old styling. The files are now tied to the bot
   version, so a new release always loads together.

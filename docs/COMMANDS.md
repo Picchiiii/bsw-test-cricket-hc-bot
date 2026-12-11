@@ -31,7 +31,7 @@ The bot owner can also do everything a captain or host can.
 | `+kick @user` | `k` | Remove a player | host; a captain for their own team |
 | `+lock_lobby` / `+unlock_lobby` | `ll` / `ul` | Stop or allow new players joining | host |
 | `+change_host @user` | `ch` | Hand over host | host |
-| `+settings [name] [value]` | `set` | View or change the advanced rules: innings over cap, follow-on %, timers, AFK limit, rep run cap, subs… Each setting in the list has its command in grey (for example `+settings rep_run_cap 30`): tap or click it to copy, change the number and send | host (before the start) |
+| `+settings [name] [value]` | `set` | View or change the advanced rules: innings over cap, follow-on %, timers, AFK limit, rep run cap, subs… The host can press **⚙️ Change a setting**, pick the setting, type the new value in the form and press Submit: wrong values are explained only to the host, and a change is announced as a reply to the settings message. Or type `+settings rep_run_cap 50` | host (before the start) |
 | `+setrep <player> [on\|off]` | `rep`, `markrep` | Mark a player as a representative (R) | host |
 | `+addbot [A\|B] [n]` | `ab` | Add bot players, named **Bot 1**, **Bot 2** … (friendlies, lobby only). `+ab B 2` adds two to Team B | host |
 | `+removebot <Bot n\|n\|all>` | `rb` | Take bot players out again: `+rb Bot 2`, `+rb 2` or `+rb all` | host |
@@ -57,6 +57,7 @@ The card shows the tournament name, match number and stage for tournament fixtur
 | `+resume [force]` | `r`, `nextday`, `nd`, `continue` | Resume a pause or start the next day. **Both captains must press Confirm within 2 minutes.** `force` skips that (owner only) | host, captains, owner |
 | `+sub <out> <in> [rep]` | `substitute`, `subs` | Ask a player to come in for someone. The player coming in presses **Accept** or **Decline**; the captain can **Cancel**. Nothing changes until they accept. Players from the other team are refused. With no arguments it shows the bench and the substitutions so far | that team's captain, owner |
 | `+score` | `sb`, `live` | Post the live scoreboard again | anyone |
+| `+web` | `website`, `matchlink`, `url` | The website link of the match in this channel, with an **Open match page** button. Anywhere else, the link of the match you are playing in. Works in DMs too | anyone |
 | `+scorecard [innings \| match id]` | `sc`, `card` | Full batting and bowling card | anyone |
 | `+instance` | `i` | Match details | anyone |
 | `+show <thing>` | `sho` | One detail (teams, captains, overs, days, score, target, settings…) | anyone |

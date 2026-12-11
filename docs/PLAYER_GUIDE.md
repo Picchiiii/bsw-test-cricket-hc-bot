@@ -242,7 +242,7 @@ format is described in `docs/MATCH_SHEET.md`.
 | `+kick @user` | Remove a player | host, or a captain for their own team |
 | `+ll` / `+ul` | Lock / unlock the lobby (or the **Lock** button on the lobby card) | host |
 | `+ch @user` | Hand over host | host |
-| `+settings` | View advanced settings, each with a grey command you can tap or click to copy; `+settings <name> <value>` to change | host (before start) |
+| `+settings` | View advanced settings, with a **⚙️ Change a setting** button (pick a setting, type the value in the form); `+settings <name> <value>` to change | host (before start) |
 | `+yeet` / `+abandon` | Delete the lobby, or abandon a match (nothing is recorded) | host |
 
 Advanced settings: `innings_overs`, `follow_on_pct`, `min_declare_overs`, `ball_timeout`,
@@ -266,6 +266,7 @@ Advanced settings: `innings_overs`, `follow_on_pct`, `min_declare_overs`, `ball_
 | `+squads` / `+xi` | Both XIs: batted, yet to bat, bowling figures | anyone |
 | `+required` / `+req` | Runs needed, wickets left, overs left today and in the match | anyone |
 | `+score` | Re-post the live scoreboard | anyone |
+| `+web` / `+website` | The website link of this match (or of the match you are playing in) | anyone |
 | `+scorecard [innings]` / `+sc` | Full batting & bowling card (menu to switch innings); `+sc <match id>` for an old match | anyone |
 | `+instance` / `+i` | Match details | anyone |
 | `+show <field>` | One detail: teams, captains, overs, days, score, target, settings… | anyone |
