@@ -4,7 +4,7 @@ import logging
 
 from discord.ext import commands
 
-from core.backend.permissions import can_set_next
+from core.backend.permissions import can_set_next, is_bot_owner
 from core.commands.squad import resolve_person
 from core.config import config
 from core.tournament import store as tstore
@@ -50,7 +50,7 @@ def live(bot: commands.Bot):
 
     # ─────────────────────────────────────────────────────────── next player
     @bot.command(name="nextplayer", aliases=["np", "sendnext", "nextbat", "nextbowl"],
-                 help="Captain: choose who bats next (your batting side) or bowls the next over (your bowling side). np @player")
+                 help="Captain: choose who bats next (your batting side) or bowls the next over (your bowling side). np [@player] (no player = a menu)")
     @commands.guild_only()
     async def next_player(ctx: commands.Context, *args):
         who = args[0] if len(args) == 1 and hasattr(args[0], "id") else (" ".join(str(a) for a in args).strip() or None)
@@ -58,13 +58,11 @@ def live(bot: commands.Bot):
         if mi is None or not mi.game_started or mi.game is None:
             await ctx.send("There is no match in play in this channel.")
             return
-        if who is None:
-            await ctx.send(f"Usage: `{P}np @player` — the batting captain picks the next batter, the bowling captain "
-                           f"the bowler for the next over. If a batter is out and nobody was chosen, I ask the captain "
-                           f"and then send the next player in the list.")
-            return
         if mi.phase != "innings":
             await ctx.send("Wait for the next innings to start, then choose.")
+            return
+        if who is None:
+            await send_np_menu(ctx, mi)
             return
         player = await resolve_person(mi, ctx.guild, who)
         side = mi.side_of(player) if player is not None else None
@@ -108,6 +106,46 @@ def live(bot: commands.Bot):
             else:
                 mi.nxt_bowler = player
             await ctx.send(f"{theme.BALL} **{player.name}** will bowl the next over.")
+        game.persist(force=True)
+
+    async def send_np_menu(ctx, mi):
+        """`np` without a player: the captain gets the menu for their side (`nextbat` / `nextbowl` pick the side
+        for the bot owner, or a captain of both)."""
+        game = mi.game
+        bat_cap = ctx.author == mi.captain(mi.batting_turn)
+        bowl_cap = ctx.author == mi.captain(mi.bowling_turn)
+        owner = await is_bot_owner(ctx.bot, ctx.author)
+        side = None
+        if ctx.invoked_with in ("nextbat", "nextbowl"):
+            side = mi.batting_turn if ctx.invoked_with == "nextbat" else mi.bowling_turn
+            if not (bat_cap if side == mi.batting_turn else bowl_cap) and not owner:
+                side = None
+        elif bat_cap != bowl_cap:
+            side = mi.batting_turn if bat_cap else mi.bowling_turn
+        if side is None:
+            await ctx.send(f"Only a captain can choose who goes next. Captains: `{P}np` opens the menu for your side, "
+                           f"or `{P}np @player` picks straight away. If a batter is out and nobody was chosen, I ask "
+                           f"the captain and then send the next player in the list.")
+            return
+        kind = "batsman" if side == mi.batting_turn else "bowler"
+        open_view = mi.pending_views.get(kind)
+        if open_view is not None and open_view.chosen is None and not open_view.is_finished():
+            link = getattr(getattr(open_view, "message", None), "jump_url", None)
+            await ctx.send(f"The menu for the next {'batter' if kind == 'batsman' else 'bowler'} is already open"
+                           + (f": {link}" if link else " above") + ".")
+            return
+        if kind == "batsman":
+            eligible = game.get_eligible_batsmen()
+            if not eligible:
+                await ctx.send("Nobody is left to bat next.")
+                return
+            view = await game._send_selection("batsman", eligible, on_deck=True)
+            if view is None and mi.nxt_batsman is not None:
+                await ctx.send(f"{theme.BAT} **{mi.nxt_batsman.name}** is the only one left, so they bat next.")
+        else:
+            view = await game.next_bowler()
+            if view is None and mi.nxt_bowler is not None:
+                await ctx.send(f"{theme.BALL} **{mi.nxt_bowler.name}** is the only one who can bowl next.")
         game.persist(force=True)
 
     # ─────────────────────────────────────────────────────────── per-player match stats

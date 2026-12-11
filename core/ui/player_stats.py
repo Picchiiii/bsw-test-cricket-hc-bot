@@ -196,7 +196,9 @@ async def card_file(db, user, profile: dict, scope: str = "overall") -> discord.
         elif scope == "friendly":
             note = "Matches outside tournaments"
         data = {"name": getattr(user, "display_name", None) or user.name, "scope": CARD_TITLES[scope], "row": row,
-                "avatar": avatar, "rankings": await rankings.for_player(db, user.id), "note": note}
+                "avatar": avatar, "note": note,
+                "rankings": await rankings.for_player(db, user.id, "tournament" if scope == "tournament" else "overall"),
+                "rank_scope": "Tournament" if scope == "tournament" else "Overall"}
         png = await asyncio.to_thread(render_stats_card, data)
         return discord.File(io.BytesIO(png), filename=f"stats-{scope}.png")
     except Exception:

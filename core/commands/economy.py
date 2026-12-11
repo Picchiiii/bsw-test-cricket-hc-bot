@@ -36,6 +36,22 @@ LB_ALIASES = {"run": "runs", "r": "runs", "wicket": "wickets", "wkts": "wickets"
               "money": "coins", "c": "coins", "win": "wins", "avg": "average", "hs": "highest", "6s": "sixes",
               "mom": "potm", "motm": "potm"}
 
+TOURNAMENT_WORDS = ("tournament", "tournaments", "tour", "tours", "t", "tn")
+WEB_SORTS = ("runs", "wickets", "wins", "matches", "average", "highest", "hattricks", "sixes", "potm", "coins")
+# every tournament match in history, one row per player, with the same column names as `profiles`
+TOURNAMENT_TOTALS_SQL = (
+    "SELECT p.userid AS userid, MAX(p.name) AS name, COUNT(*) AS matches_played, "
+    "SUM(CASE WHEN p.result = 'WIN' THEN 1 ELSE 0 END) AS matches_won, SUM(p.runs) AS runs, SUM(p.balls) AS balls, "
+    "SUM(p.wickets) AS wickets, SUM(p.outs) AS wickets_lost, MAX(p.highest) AS highest_score, "
+    "SUM(p.hattricks) AS hattricks, SUM(p.sixes) AS sixes, SUM(p.fours) AS fours, SUM(p.potm) AS potm, "
+    "SUM(p.fifties) AS fifties, SUM(p.hundreds) AS hundreds, SUM(p.five_wickets) AS five_wickets, "
+    "SUM(p.balls_bowled) AS balls_bowled, SUM(p.runs_conceded) AS runs_conceded, "
+    "SUM(p.innings_batted) AS innings_batted, 0 AS coins, "
+    "CASE WHEN SUM(p.outs) > 0 THEN ROUND(CAST(SUM(p.runs) AS REAL) / SUM(p.outs), 3) "
+    "ELSE CAST(SUM(p.runs) AS REAL) END AS batting_average "
+    "FROM player_match_stats p JOIN matches m ON m.match_id = p.match_id "
+    "WHERE m.tournament_id IS NOT NULL AND m.tournament_id != '' GROUP BY p.userid")
+
 
 def _color(row) -> int:
     try:
@@ -184,42 +200,64 @@ def economy(bot: commands.Bot):
         await ctx.send("Profile description " + ("updated ✏️" if text else "cleared."))
 
     @bot.command(name="leaderboard", aliases=["lb", "top"],
-                 help="Leaderboards: runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm. Add 'server' for this server only.")
-    async def leaderboard(ctx: commands.Context, category: str = "runs", scope: str = "global"):
-        category = LB_ALIASES.get(category.lower(), category.lower())
-        if category in ("server", "global"):
-            category, scope = "runs", category
+                 help="Leaderboards: runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm. "
+                      "Add 'tournament' for tournament matches only, 'server' for this server only.")
+    async def leaderboard(ctx: commands.Context, *args):
+        category, scope, server = "runs", "overall", False
+        for a in args:
+            word = str(a).lower()
+            if word in ("server", "s", "guild"):
+                server = True
+            elif word in ("global", "overall", "all", "career", "o"):
+                scope = "overall"
+            elif word in TOURNAMENT_WORDS:
+                scope = "tournament"
+            else:
+                category = LB_ALIASES.get(word, word)
         if category not in LEADERBOARDS:
             await ctx.send(f"Pick one of: {', '.join(f'`{k}`' for k in LEADERBOARDS)}")
+            return
+        if scope == "tournament" and category == "coins":
+            await ctx.send("Coins aren't earned per tournament. Try `runs`, `wickets`, `wins`, `average` …, or "
+                           f"`{config.prefix}lb coins` for the overall coin leaderboard.")
             return
         col, title, fmt = LEADERBOARDS[category]
         where = "WHERE matches_played > 0" if category != "coins" else "WHERE 1=1"
         if category == "average":
             where += " AND innings_batted >= 3"
-        args = []
-        if scope.lower() in ("server", "s", "guild") and ctx.guild is not None:
+        args_sql = []
+        if server and ctx.guild is not None:
             ids = [str(m.id) for m in ctx.guild.members if not m.bot][:900]
             if not ids:
                 await ctx.send("No players found in this server.")
                 return
             where += f" AND userid IN ({','.join('?' for _ in ids)})"
-            args = ids
+            args_sql = ids
+        source = "profiles" if scope == "overall" else f"({TOURNAMENT_TOTALS_SQL})"
+        rows = await bot.db.fetch(f"SELECT * FROM {source} {where} ORDER BY {col} DESC, matches_played DESC LIMIT 50",
+                                  args_sql)
+        title = ("Tournament " + title[0].lower() + title[1:]) if scope == "tournament" else title
+        if server and ctx.guild is not None:
             title += f" — {ctx.guild.name}"
-        rows = await bot.db.fetch(f"SELECT * FROM profiles {where} ORDER BY {col} DESC, matches_played DESC LIMIT 50", args)
         if not rows:
-            await ctx.send("No one is on this leaderboard yet — go play a match!")
+            await ctx.send("No one is on this leaderboard yet — go play a match!" if scope == "overall"
+                           else "No one is on this leaderboard yet — finish a tournament match first!")
             return
         medals = {1: "🥇", 2: "🥈", 3: "🥉"}
+        what = ("every recorded match" if scope == "overall"
+                else "every tournament match, all tournaments combined")
+        other = "tournament" if scope == "overall" else "overall"
         pages = []
         for i in range(0, len(rows), 10):
-            lines = []
+            lines = [f"-# From {what}."]
             for rank, r in enumerate(rows[i:i + 10], start=i + 1):
                 me = " ← you" if r["userid"] == str(ctx.author.id) else ""
                 lines.append(f"{medals.get(rank, f'`#{rank:>2}`')} **{r['name']}** — {fmt(r)}{me}")
             e = discord.Embed(title=f"🏆 {title}", description="\n".join(lines), color=theme.GOLD)
-            e.set_footer(text=theme.footer_text(f"{config.prefix}lb <{'|'.join(list(LEADERBOARDS)[:4])}|…> [server]"))
+            e.set_footer(text=theme.footer_text(
+                f"{config.prefix}lb {category} {other} • categories: {', '.join(list(LEADERBOARDS)[:5])} … • add server"))
             if config.website_url:
-                e.url = f"{config.website_url}/#/leaderboard"
+                e.url = f"{config.website_url}/#/leaderboard/{category if category in WEB_SORTS else 'runs'}/{scope}"
             pages.append(e)
         await send_pages(ctx, pages)
 

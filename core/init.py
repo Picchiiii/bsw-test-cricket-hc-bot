@@ -8,6 +8,7 @@ from discord import app_commands
 from core.backend import access as access_control
 from core.backend import moderation
 from core.backend import telemetry
+from core.backend import prefixes
 from core.backend.turso.db import get_database
 from core.backend.persistence import Store, restore_matches
 from core.config import config
@@ -71,6 +72,7 @@ def create_bot(token: str, prefix: str, db=None):
     bot.started_at = time.time()
     telemetry.install(bot)               # bot.telemetry / bot.report_error: webhooks, logs, status page
     tournament_manager.install(bot)      # bot.tournaments
+    prefixes.install(bot)                # bot.prefixes: global prefix + each server's own (+prefix)
 
     async def record(mi):
         from core.economy.profiles import record_match
@@ -84,6 +86,7 @@ def create_bot(token: str, prefix: str, db=None):
         logger.info("Database and tables initialized")
         await bot.access.load()
         await bot.moderation.load()
+        await bot.prefixes.load()
         await eco_settings.load(bot.db)
         await bot.tournaments.publish_schema()
         try:

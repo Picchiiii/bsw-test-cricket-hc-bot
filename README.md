@@ -19,12 +19,12 @@ and **owner-controlled economy**, and a website with live scores, tournament pag
 | **Live match control** | Scoreboard that follows the chat, `+np` next player, resume confirmed by both captains, AFK rule (total misses), DMs with the match situation, lobby buttons | `docs/PLAYER_GUIDE.md` |
 | **Match info** | `+mstats` `+timeline` `+prevovers` `+h2h` `+comm` `+squads` `+required`, `+pl` with the match link | `docs/COMMANDS.md` §3 |
 | **Stats** | Overall / friendly / tournament / per-tournament / past matches (`+stats`), **stats picture card**, `+compare` | `docs/COMMANDS.md` §4 |
-| **Rankings** | ICC-style batting / bowling / all-rounder rankings from tournament matches (`+rankings`, `+myrank`, website page) | `docs/PLAYER_GUIDE.md` (Rankings) |
+| **Rankings & leaderboards** | ICC-style batting / bowling / all-rounder rankings and leaderboards, **overall** (every match) and **tournament** (all tournaments combined) (`+rankings`, `+lb`, `+myrank`, website pages) | `docs/PLAYER_GUIDE.md` (Rankings) |
 | **Webhooks & monitoring** | Error reports with full context, server join/leave and start/stop posts to your channels; quiet terminal; public **status page** and an owner-only **console** (live log, errors, events) on the website | `docs/OWNER_GUIDE.md` §3a |
 | **Owner tools** | `+resetstats`, `+forceend`, `+maintenance`, `+blacklist`, `+botstats`, `+tour takeover` | `docs/OWNER_GUIDE.md` |
 | Every command | Aliases, usage and who may use it | **`docs/COMMANDS.md`**, and the website's **Guide → Commands** |
 | **Guides to read or print** | A Player Guide and a Developer Guide, each as Word and PDF | **`docs/reads/`** |
-| Version history | What changed in each version (now **2.2.0**) | **`docs/CHANGELOG.md`** |
+| Version history | What changed in each version (now **2.4.0**) | **`docs/CHANGELOG.md`** |
 | **Working on the code** | Rules for people and AI assistants changing this project | **`MAINTAINING.md`** |
 | What changed in the code | Every module, table and design decision | `docs/IMPLEMENTATION.md` |
 

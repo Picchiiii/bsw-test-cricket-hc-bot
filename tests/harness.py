@@ -13,7 +13,7 @@ from core.backend.views.toss_view import TossView
 from core.backend.views.batball_view import BatBallView
 from core.backend.views.stumps_view import StumpsView
 from core.backend.views.resume_view import ResumeConfirmView
-from core.commands.squad import SubConfirmView
+from core.commands.squad import SubAcceptView
 
 
 class Player:
@@ -71,7 +71,7 @@ class World:
         self.captain_mode = "pick"     # "pick" | "ignore"
         self.follow_on = True          # enforce follow-on when offered
         self.auto_next_day = True      # press "Start next day" (and both captains' Confirm) automatically
-        self.auto_confirm_subs = True  # the captain presses Yes on a substitution prompt
+        self.auto_confirm_subs = True  # the incoming player presses Accept on a substitution request
         self.events = []
 
     async def setup(self):
@@ -104,8 +104,8 @@ class World:
             return self._click(view, msg, mi.host, "next_day", delay=0.01)
         if isinstance(view, ResumeConfirmView) and self.auto_next_day:
             return self._confirm_resume(view, msg)
-        if isinstance(view, SubConfirmView) and self.auto_confirm_subs:
-            return self._click(view, msg, self.bot.users.get(view.user_id), "yes", delay=0.002)
+        if isinstance(view, SubAcceptView) and self.auto_confirm_subs:
+            return self._click(view, msg, view.sub, "accept", delay=0.002)
 
     async def confirm_resume(self, channel, captains=None):
         """Press Confirm for the captains on the newest resume request in `channel` (tests with auto_next_day off)."""

@@ -173,3 +173,19 @@ async def test_owner_coin_tools_and_handcricket_import():
     prof = await profiles.get_profile(w.db, user.member.id)
     assert prof["matches_played"] == 10 and prof["runs"] == 300 and prof["highest_score"] == 77
     assert prof["batting_average"] == 37.5 and prof["description"] == "from HandCricket"
+
+
+
+def test_a_reps_batting_does_not_count_for_their_stats():
+    from types import SimpleNamespace
+    from core.economy.profiles import aggregate_player
+    bat = {"runs": 40, "balls": 12, "fours": 1, "sixes": 5, "is_out": True}
+    card = {"batting": [{"id": "1", "rep": True, **bat}, {"id": "2", "rep": False, **bat}],
+            "bowling": [{"id": "1", "wickets": 2, "balls": 12, "runs": 10}]}
+    mi = SimpleNamespace(innings_scorecards={1: card})
+    rep = aggregate_player(mi, "1")
+    assert rep["runs"] == rep["balls"] == rep["sixes"] == rep["outs"] == rep["innings_batted"] == 0
+    assert rep["highest"] == 0 and rep["ducks"] == 0
+    assert rep["wickets"] == 2 and rep["balls_bowled"] == 12, "their bowling still counts"
+    normal = aggregate_player(mi, "2")
+    assert normal["runs"] == 40 and normal["outs"] == 1 and normal["innings_batted"] == 1

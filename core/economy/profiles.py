@@ -129,6 +129,10 @@ async def transfer(db, sender_id, receiver_id, amount: int):
 
 # ─────────────────────────────────────────────────────────── match recording
 def aggregate_player(mi, pid: str) -> dict:
+    """One player's figures in a match, for their career stats, coins, leaderboards and rankings.
+
+    Batting as a representative (R) is left out: a rep's runs (and balls, outs, fifties …) only count for the
+    team in that match. Their bowling, if reps may bowl, still counts."""
     a = {"runs": 0, "balls": 0, "fours": 0, "sixes": 0, "outs": 0, "innings_batted": 0, "not_outs": 0,
          "highest": 0, "ducks": 0, "fifties": 0, "hundreds": 0, "wickets": 0, "balls_bowled": 0,
          "runs_conceded": 0, "no_balls": 0, "maidens": 0, "hattricks": 0, "five_wickets": 0,
@@ -136,7 +140,7 @@ def aggregate_player(mi, pid: str) -> dict:
     has_best = False
     for card in mi.innings_scorecards.values():
         for r in card.get("batting", []):
-            if r["id"] != pid:
+            if r["id"] != pid or r.get("rep"):
                 continue
             a["innings_batted"] += 1
             a["runs"] += r["runs"]
@@ -199,6 +203,12 @@ async def record_match(db, mi) -> dict:
     res = mi.result or {}
     if res.get("type") not in ("win", "draw", "tie"):
         return {}
+    try:
+        # every human's picks, for +analysis (kept for matches with bot players too: they are practice)
+        from core.backend.analysis import record_inputs
+        await record_inputs(db, mi)
+    except Exception:
+        logger.exception("could not save the inputs of match %s for +analysis", mi.match_id)
     done = await db.fetch("SELECT userid, coins FROM player_match_stats WHERE match_id = ?", [mi.match_id])
     if done:
         return {r["userid"]: r["coins"] for r in done}

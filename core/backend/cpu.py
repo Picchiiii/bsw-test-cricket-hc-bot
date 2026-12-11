@@ -14,7 +14,6 @@ import random
 from core.config import config
 
 CPU_MAX_ID = 99
-CPU_NAMES = ["Robo", "Chip", "Byte", "Pixel", "Bolt", "Turbo", "Gizmo", "Sparky", "Dynamo", "Cog", "Widget"]
 
 
 class CpuPlayer:
@@ -26,7 +25,7 @@ class CpuPlayer:
 
     def __init__(self, cpu_id: int, name: str | None = None):
         self.id = int(cpu_id)
-        self.name = name or f"CPU {self.id}"
+        self.name = name or f"Bot {self.id}"
         self.display_name = self.name
         self.global_name = self.name
         self.guild = None
@@ -69,9 +68,7 @@ def new_cpu(mi) -> CpuPlayer | None:
     used.update(int(i) for i in getattr(mi, "cpu_names", {}))
     for cpu_id in range(1, CPU_MAX_ID + 1):
         if cpu_id not in used:
-            base = CPU_NAMES[(cpu_id - 1) % len(CPU_NAMES)]
-            name = f"{base} 🤖" if cpu_id <= len(CPU_NAMES) else f"{base} {cpu_id} 🤖"
-            cpu = CpuPlayer(cpu_id, name)
+            cpu = CpuPlayer(cpu_id, f"Bot {cpu_id}")
             mi.cpu_names[str(cpu_id)] = cpu.name
             return cpu
     return None

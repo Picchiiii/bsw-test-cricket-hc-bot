@@ -62,3 +62,30 @@ async def test_full_match_on_turso_backend():
         assert srv.requests < 400, f"too many DB round trips: {srv.requests}"
     finally:
         srv.stop()
+
+
+@run
+async def test_turso_retries_when_the_server_closed_the_connection():
+    """Turso closes idle connections: 'Server disconnected without sending a response' must be retried, not
+    raised (it filled the log with 'web tasks loop error: RemoteProtocolError')."""
+    import httpx
+    srv = HranaServer().start()
+    try:
+        db = TursoDB(url=srv.url, token="secret-token")
+        real_post = db.client.post
+        fails = {"left": 2}
+
+        async def flaky_post(*args, **kwargs):
+            if fails["left"]:
+                fails["left"] -= 1
+                raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+            return await real_post(*args, **kwargs)
+
+        db.client.post = flaky_post
+        assert (await db.fetchone("SELECT 1 AS one"))["one"] == 1, "two dropped connections are retried"
+        fails["left"] = 5
+        with pytest.raises(httpx.RemoteProtocolError):       # but not forever
+            await db.fetchone("SELECT 1 AS one")
+        await db.close()
+    finally:
+        srv.stop()

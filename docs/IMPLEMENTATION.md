@@ -565,3 +565,41 @@ The user-facing list is in `docs/CHANGELOG.md`. This section explains how it wor
 - **Owner commands hidden.** `+link` and `+rerank` were missing `hidden=True`, and the new test found them.
 - **Guides** in `docs/reads/` (Word + PDF), built by `docs/reads/build/` (docx-js; PDFs exported through Word). `facts.py` reads module docstrings, line counts, tests, `config.toml` and the registered commands, so the Developer Guide's tables come from the code.
 
+
+---
+
+# Update 2.3.0 — bot players, prefixes, substitutes, inputs, analysis
+
+- **Bot players.** `core/backend/cpu.py` names them `Bot <id>` (the id is the lowest free number 1-99 in the match). `+addbot` / `+ab` and `+removebot` / `+rb` (`core/commands/squad.py`) call the same `cpu_add` / `cpu_remove` as `+cpu`. Old saved matches keep their old bot names (`cpu_names` in the saved state).
+- **Toss.** `run_toss` (`core/commands/match.py`) and the lobby's Toss button use `permissions.can_control` (host or either captain).
+- **Prefixes** (`core/backend/prefixes.py`). `install(bot)` sets `bot.command_prefix` to a function that returns the mention forms, the global `config.prefix` and the server's own prefix (longest first, so `++` is tried before `+`). Custom prefixes live in the `guild_prefixes` table, cached in `bot.prefixes.by_guild` and loaded in `setup_hook`. `+prefix` is in `core/commands/server.py`. Messages still show the global prefix, which always works.
+- **Substitutes.** `SubAcceptView` replaces the captain's Yes/No (`SubConfirmView` is gone). Only the incoming player can Accept / Decline, and only the captain who asked can Cancel. A bot coming in is accepted at once. Everything is checked again after the answer, as before.
+- **Bat / Bowl buttons.** `Game.live_view()` puts a `LiveScoreView` (`core/backend/views/utilites_view.py`) under the live scoreboard: the match page link plus Bat and Bowl, which answer with an ephemeral `match_info.recent_inputs_embed(mi, role)`. That reads `mi.ball_log` through `own_entries`. A `W` is the bowler's wicket only when both picks are equal (`is_bowler_wicket`); otherwise it was the batter's 5th dot. The view isn't persistent: after a restart the scoreboard is sent again with new buttons.
+- **Analysis** (`core/backend/analysis.py`, `core/commands/analysis.py`). `record_match` calls `record_inputs`, which saves `[innings, pick, opp_pick, code]` per delivery for every human player, per match and role, in `player_inputs` (`INSERT OR IGNORE`, so recording twice is safe). Matches with bot players are saved too, because the stats rule (`cpu_matches_count`) is about stats and coins. `analyse()` works on plain lists: the pick counts, runs and outs per number, repeats and follow-ups (only within one innings), variety (normalised entropy) and style. `tips()` turns these into advice. `+analysis` combines the last `analysis_matches` saved matches with the match in play in the channel (skipping it if it is already saved).
+- **Turso reconnects.** `TursoDB._post` retries `RemoteProtocolError`, `ConnectError`, `ConnectTimeout` and `PoolTimeout` (`[database] retries`). In each of these Turso never got the request, so sending it again is safe. The httpx client closes idle connections after `keepalive_seconds`, before Turso does.
+- **Tests:**
+  - `tests/test_analysis.py`: `analyse()` and `tips()`, the Bat / Bowl buttons, and `+analysis` before and after a match;
+  - `test_commands.py`: `+prefix`;
+  - `test_reps_subs_cpu.py`: `+ab`/`+rb`, the captain toss, the Accept / Decline / Cancel buttons, and inputs saved in a bot match;
+  - `test_turso.py`: the retry.
+
+---
+
+# Update 2.4.0 — overall and tournament rankings/leaderboards, rep stats, +np menu, +settings
+
+- **Two ranking scopes** (`core/tournament/rankings.py`):
+  - `compute()` is unchanged. `compute_all(rows)` runs it twice: on every `player_match_stats` line (**overall**) and on the tournament lines only (**tournament**, all tournaments combined).
+  - Tournament rows keep the plain `kind` in `player_rankings` (`batting`, `bowling`, `allrounder`), so older readers still work. Overall rows are stored as `overall:<kind>` (`stored_kind`, `split_kind`), so the table and its primary key are unchanged.
+  - `table(db, kind, scope=)`, `for_player(db, uid, scope)` and `counts(db, scope)` default to `tournament` (the old behaviour).
+  - The signature covers every match, and `finalise_result` now refreshes the rankings after every finished match, not only after tournament matches.
+- **Rankings commands** (`commands/rankings.py`). `+rankings` takes `overall` / `tournament` (default overall). The picture is `render_rankings(kind, rows, total, scope)` and the file is `rankings-<scope>-<kind>.png`. `+myrank` has six fields, one per scope and kind. The stats card shows tournament rankings on the tournament card and overall rankings on the others (`rank_scope`).
+- **Leaderboards.** `+lb` takes `*args`: a category, `tournament`, and `server`. The tournament board reads `TOURNAMENT_TOTALS_SQL` (`commands/economy.py`), which groups `player_match_stats` of tournament matches per player with the same column names as `profiles`, so the same `ORDER BY` and qualification work. The website's `api/leaderboard.js` does the same with `scope=tournament`, for both `sort=` and `rankings=` (`storedKind`). `app.js` has an Overall / Tournaments switch on `#/leaderboard/<sort>/<scope>` and `#/rankings/<kind>/<scope>`, and the player page shows both rows of ranking chips.
+- **Rep stats.** `economy/profiles.aggregate_player` skips batting rows flagged `rep`, so a rep's runs, balls, outs, fifties and ducks never reach the profile, `player_match_stats`, coins, leaderboards or rankings. The scorecard, team total and match sheet are unchanged. Matches recorded before 2.4.0 are not changed.
+- **`+np` without a player** (`commands/live.py`, `send_np_menu`) sends the captain the `PlayerView` for their side through `Game._send_selection` / `Game.next_bowler`. If a menu for that side is already open, it links to it instead. `+nextbat` / `+nextbowl` pick the side.
+- **`+settings`** lists each setting with `+settings <name> <current value>` in inline code, which Discord copies on tap or click.
+- **Tests:**
+  - `test_rankings.py`: the scopes, `compute_all`, `+lb … tournament` and `+myrank`;
+  - `test_live.py`: the `+np` menu;
+  - `test_commands.py`: the settings list;
+  - `test_economy.py`: rep batting left out;
+  - `test/api_check.js`: `scope=` on the website API.

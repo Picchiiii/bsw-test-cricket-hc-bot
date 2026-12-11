@@ -17,10 +17,10 @@ doc.contents();
 doc.h1("1. Welcome");
 doc.lede("BSW Test Cricket brings the playground game of hand cricket to Discord in its longest and most tactical form: the Test match.");
 doc.p("Two teams of up to 11 players play **four innings over several days**, with declarations, the follow-on, stumps at the end of each day and a full scorecard. Every ball is a blind duel played in the bot's **direct messages (DMs)**: the batter and the bowler each pick a number from 0 to 6 at the same time, and nobody sees the other's pick.");
-doc.p("The bot also keeps your career statistics, runs tournaments in your server, ranks the best tournament players like the ICC does, pays coins you can spend on cosmetics, and has a website with live scores.");
+doc.p("The bot also keeps your career statistics, runs tournaments in your server, ranks the best players overall and in tournaments like the ICC does, pays coins you can spend on cosmetics, and has a website with live scores.");
 doc.h2("How to read this guide");
 doc.bullets([
-  "Commands start with the prefix `+`. Type them in the server channel where the match is, unless the guide says otherwise.",
+  "Commands start with the prefix `+`, which works in every server. A server admin can add the server's own prefix as well (`+prefix !`). Type commands in the server channel where the match is, unless the guide says otherwise.",
   "Words in `<angle brackets>` must be filled in. Words in `[square brackets]` are optional. A `|` means \"one of these\".",
   "`@player` means mention someone (type @ and pick their name). Most commands also accept a name or a Discord ID.",
   "Section 2 is a 5-minute start. Sections 3 to 11 explain everything in detail. Section 12 lists every command.",
@@ -35,13 +35,13 @@ doc.steps([
   "**Create a lobby.** In the channel, type `+create`. You are now the **host**. A lobby card shows both teams and the settings.",
   "**Everyone joins.** Players press **Join Match** or type `+join`. They go into Team A and Team B in turn. The first player in each team is its **captain**.",
   "**Set the length.** The host picks overs per day with `+so 20` and the number of days with `+sd 3`.",
-  "**Toss.** The host presses **Toss** (or `+toss`). A captain calls Heads or Tails, and the winner chooses to bat or bowl.",
+  "**Toss.** The host or a captain presses **Toss** (or `+toss`). A captain calls Heads or Tails, and the winner chooses to bat or bowl.",
   "**Start.** The host presses **Start** (or `+start`). Captains pick the opening batter and bowler from menus.",
   "**Play.** When it's your turn, the bot DMs you. Type a number from **0 to 6** in that DM.",
   "**Follow along** on the live scoreboard in the channel, or on the match page of the website.",
   "**Finish.** The match ends with a win, a tie or a draw. A scorecard picture, the Player of the Match and everyone's coins are posted.",
 ]);
-doc.callout("Short of players?", ["`+join rep` adds a **representative**: a player with a run cap who usually doesn't bowl (section 7).", "In a friendly, the host can add computer players with `+cpu add B 2` (section 7)."]);
+doc.callout("Short of players?", ["`+join rep` adds a **representative**: a player with a run cap who usually doesn't bowl (section 7).", "In a friendly, the host can add bot players (Bot 1, Bot 2 …) with `+ab B 2` (section 7)."]);
 
 // 3
 doc.h1("3. Playing a ball");
@@ -60,7 +60,11 @@ doc.bullets([
   "Only numbers 0 to 6 typed in the bot's DMs count. Anything else is ignored, and a number above 6 gets an error reply.",
 ]);
 doc.h2("Picking well");
-doc.p("Bowlers try to guess the batter's number; batters try to avoid the bowler's. Patterns get noticed: `+tl @player` shows someone's last 12 picks, and `+h2h @batter @bowler` shows a duel. Mix it up.");
+doc.p("Bowlers try to guess the batter's number; batters try to avoid the bowler's. Patterns get noticed: `+tl @player` shows someone's last 12 picks, `+h2h @batter @bowler` shows a duel, and the **Bat** and **Bowl** buttons on the scoreboard show the last 6 inputs of the players in. Mix it up.");
+doc.h2("Analyse your play");
+doc.p("`+analysis` (or `+an`) studies the numbers you pick: how often you pick each one, the runs and outs on each, your favourite number, how often you repeat your last number, and patterns such as \"after a 6 you go 4\". It gives you a style, a variety score (100 = every number used equally) and tips once there are 12 inputs.");
+doc.code("+an                 you: batting and bowling, as two pages\n+an @Sam bowl       Sam's bowling only\n+an match           only the match in this channel");
+doc.p("It uses your last 50 finished matches plus the match in play. Picks are saved at the end of each match, including friendlies against bots.");
 
 // 4
 doc.h1("4. The rules of a Test match");
@@ -128,11 +132,11 @@ doc.table(["To do this", "Type"], [
   ["Hand the host role to someone else", "`+ch @player`"],
   ["See or change advanced rules", "`+settings` / `+settings ball_timeout 45`"],
   ["Mark someone as a representative", "`+setrep @player on`"],
-  ["Add or remove computer players (friendlies)", "`+cpu add B 2` / `+cpu remove all`"],
+  ["Add or remove bot players (friendlies)", "`+ab B 2` / `+rb Bot 2` / `+rb all`"],
   ["Delete the lobby or abandon the match", "`+yeet`"],
 ], [6, 5]);
 doc.h2("Advanced settings");
-doc.p("Type `+settings` to see every rule and its value, and `+settings <name> <value>` to change one before the start. On/off settings take 1 or 0. In tournament matches the tournament decides, and these are locked.");
+doc.p("Type `+settings` to see every rule and its value, and `+settings <name> <value>` to change one before the start. Under each rule the list shows its command in grey, for example `+settings rep_run_cap 30`: tap or click it to copy it, change the number and send it. On/off settings take 1 or 0. In tournament matches the tournament decides, and these are locked.");
 doc.table(["Setting", "What it controls"], [
   ["innings_overs", "Most overs in one innings (0 = no limit)"],
   ["follow_on_pct", "The follow-on is offered below this % of the first innings score"],
@@ -155,7 +159,7 @@ doc.p("The first player in each team is its captain. The host (or the captain) c
 doc.bullets([
   "call the **toss** and choose to bat or bowl;",
   "choose the **opening batter and bowler**, then who comes in next and who bowls each over, from menus;",
-  "can plan ahead with `+np @player`: a player from your batting side bats next, one from your bowling side bowls the next over. It also brings back a batter who retired AFK;",
+  "can plan ahead with `+np @player`: a player from your batting side bats next, one from your bowling side bowls the next over. It also brings back a batter who retired AFK. Type just `+np` to get a menu of your side's players and pick from it;",
   "**declare** (`+declare`) and decide the **follow-on**;",
   "**confirm** a resume after stumps or a pause;",
   "**substitute** players (`+sub`, section 7) and kick players from their own team in the lobby.",
@@ -163,7 +167,7 @@ doc.bullets([
 doc.callout("Captain's checklist", ["Use `+xi` to see who has batted and who is yet to bat.", "Use `+req` in a chase for runs needed, wickets left and overs left today and in the match.", "Plan your next batter with `+np` before a wicket falls, so the game never waits."]);
 
 // 7
-doc.h1("7. Representatives, substitutes and CPU players");
+doc.h1("7. Representatives, substitutes and bot players");
 doc.h2("Representatives (R)");
 doc.p("A **representative** lets a short side play. Join with `+join rep`, or the host marks someone with `+setrep @player on`. Reps are shown as **(R)** on the lobby card, the scoreboard, every scorecard and the match sheet.");
 doc.table(["Rule", "Default", "Change it with"], [
@@ -175,9 +179,10 @@ doc.table(["Rule", "Default", "Change it with"], [
 doc.bullets([
   "Runs past the cap don't count: a rep on 28 who hits a six gets 2 and walks off.",
   "A side needs **at least one non-rep** who can bowl before the match can start.",
+  "A rep's runs count for the team, but **not for the rep's own stats**: no career runs, coins for runs, leaderboards or rankings. A rep's bowling (if reps may bowl) still counts.",
 ]);
 doc.h2("Substitutes");
-doc.p("When a player can't carry on, **that team's captain** brings in a substitute. The bot asks **Yes / No** first, and nothing changes until the person who typed the command presses **Yes** (within 60 seconds).");
+doc.p("When a player can't carry on, **that team's captain** asks a substitute to come in. The player coming in gets **Accept** and **Decline** buttons, and nothing changes until they press **Accept** (within 60 seconds). The captain who asked can press **Cancel**. Bot players don't need to accept.");
 doc.code("+sub <player out> <player in>         e.g. +sub @Sam @Alex\n+sub <player out> <player in> rep     the substitute comes in as a rep (R)\n+sub                                  shows the bench and the substitutions so far");
 doc.bullets([
   "**Never from the other team.** Players from the opposing side (in the match, on its bench or in its squad) are always refused.",
@@ -186,14 +191,14 @@ doc.bullets([
   "In the lobby the substitute simply takes the place. During the match they take over at once (a ball in progress is replayed): at the crease if the player was batting, or finishing the over if bowling. The player who left is shown as \"retired, substituted\" and keeps their figures; both players get stats.",
   "If the captain was replaced, the captaincy passes to the substitute.",
 ]);
-doc.h2("CPU players (friendlies only)");
-doc.p("Short of people? The host adds computer players in the lobby with `+cpu add` (one, to the smaller team) or `+cpu add B 3`, and removes them with `+cpu remove <name>` or `+cpu remove all`. CPUs pick their own numbers and never bowl no-balls. A CPU captain picks batters and bowlers, calls the toss and decides the follow-on instantly; a human on the same team always takes over the captaincy.");
-doc.callout("CPUs and stats", "By default, a match with a CPU in it records **no stats and pays no coins**, so CPUs can't be used to farm. CPUs can't play in tournaments.");
+doc.h2("Bot players (friendlies only)");
+doc.p("Short of people? The host adds bot players in the lobby with `+ab` (one, to the smaller team) or `+ab B 3`. They are named **Bot 1**, **Bot 2** and so on. Remove one with `+rb Bot 2` (or `+rb 2`), or all with `+rb all`. The longer names are `+addbot` and `+removebot`, and the older `+cpu add` / `+cpu remove` still work. Bots pick their own numbers and never bowl no-balls. A bot captain picks batters and bowlers, calls the toss and decides the follow-on instantly; a human on the same team always takes over the captaincy.");
+doc.callout("Bots and stats", "By default, a match with a bot in it records **no stats and pays no coins**, so bots can't be used to farm. Your picks are still saved for `+analysis`. Bots can't play in tournaments.");
 
 // 8
 doc.h1("8. Following a match, stats and rankings");
 doc.h2("Live information");
-doc.p("The **live scoreboard** in the channel updates after every ball: score, run rate, lead or target, the batter and bowler, this over, fall of wickets and overs left today. When the score changes it moves back to the bottom of the chat (at most every 20 seconds) so it never scrolls away. Its **Match page** button opens the match on the website.");
+doc.p("The **live scoreboard** in the channel updates after every ball: score, run rate, lead or target, the batter and bowler, this over, fall of wickets and overs left today. When the score changes it moves back to the bottom of the chat (at most every 20 seconds) so it never scrolls away. Its **Match page** button opens the match on the website. Its **Bat** and **Bowl** buttons show the last 6 inputs of the batter or bowler in now: what they picked, what the other player picked and what happened, with the wicket ball marked. Only you see the list.");
 doc.table(["Command", "Shows"], [
   ["+score", "The live scoreboard again"],
   ["+pl", "Teams, score, situation, squads and every setting"],
@@ -204,6 +209,7 @@ doc.table(["Command", "Shows"], [
   ["+tl [@player] [bat|bowl]", "A player's last 12 balls"],
   ["+po [@player] [bat|bowl]", "Previous overs, ball by ball"],
   ["+h2h @batter @bowler", "The duel between two players in this match"],
+  ["+an [@player] [match]", "Input analysis: patterns and tips"],
   ["+sc [innings | match id]", "The full batting and bowling card"],
   ["+show <thing>", "One detail, e.g. +show target"],
 ], [4, 7], { mono: [0] });
@@ -212,19 +218,24 @@ doc.bullets([
   "`+me` or `+profile @user`: a profile card with matches, wins, runs, wickets, highest score, hat-tricks, ducks, average, coins, title and badges.",
   "`+stats`: detailed batting, bowling and results. Buttons switch between **Overall**, **Friendly**, **Tournament**, **Per tournament** and **Past matches**. Add `image` or press **🖼️ Image** for a picture card you can share.",
   "`+cmp @a @b`: two players side by side; the better figure in each row is marked.",
-  "`+ml`: your recent matches. `+lb runs`: leaderboards (runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm; add `server` for this server only).",
+  "`+ml`: your recent matches. `+lb runs`: leaderboards (runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm; add `server` for this server only). Add `tournament` (or `t`) for the **tournament leaderboard**, which adds up every tournament match in history: `+lb runs tournament`. There is no tournament coins board.",
   "`+setdesc <text>` sets your profile description; `+export` downloads your profile as a file.",
 ]);
-doc.p("Matches shorter than 30 legal balls, abandoned matches and (by default) matches with CPUs record no stats.");
+doc.p("Matches shorter than 30 legal balls, abandoned matches and (by default) matches with bot players record no stats.");
 doc.h2("Rankings (ICC style)");
-doc.p("The rankings use **tournament matches only**; friendlies never count. There are three tables: **batting**, **bowling** and **all-rounder**. See them with `+rankings`, `+rankings bowl` or `+icc ar`, and your own place with `+myrank`.");
+doc.p("There are two sets of rankings, each with three tables: **batting**, **bowling** and **all-rounder**.");
+doc.table(["Rankings", "Uses", "See them with"], [
+  ["Overall (the default)", "Every match: friendlies and tournaments", "`+rankings`, `+rankings bowl`, `+icc ar`"],
+  ["Tournament", "Every tournament match in history, all tournaments combined", "`+rankings tournament`, `+rankings bowl t`"],
+], [3, 4, 4]);
+doc.p("`+myrank` shows your place in both. The website's Rankings and Leaderboard pages have an **Overall / Tournaments** switch.");
 doc.bullets([
   "**Match points.** Batting points come from your runs, scaled by your strike rate against the average (×0.7 to ×1.4); a fifty adds 10, a hundred 25, and not out adds 10%. Bowling points: 20 per wicket plus half the runs you saved against the average economy; a five-for adds 15, a hat-trick 20, each maiden 2.",
   "**Big games count more.** Knockout ×1.15, semi-final ×1.25, final ×1.4. A win adds 5%.",
   "**Recent form counts most.** Older matches count a little less each time, and a match counts half after about six months.",
   "**Experience.** You reach your full rating after about 8 matches, so one great game can't put you top.",
   "**Scale.** About 500 is an average player; 1000 can never quite be reached. All-rounder = batting × bowling ÷ 1000.",
-  "**Who is ranked.** You need **2** tournament matches, and you drop out after a year without one. ▲ ▼ show your movement; \"best\" is your highest rating and rank ever.",
+  "**Who is ranked.** You need **2** matches (tournament matches for the tournament rankings), and you drop out after a year without one. ▲ ▼ show your movement; \"best\" is your highest rating and rank ever.",
 ]);
 
 // 9
@@ -243,7 +254,7 @@ doc.p("The bot owner can change these amounts, so your server may differ.");
 
 // 10
 doc.h1("10. Tournaments");
-doc.p("A server can run one tournament at a time: a **league**, **pools then knockouts**, or a **straight knockout**. Only tournament matches count for the rankings.");
+doc.p("A server can run one tournament at a time: a **league**, **pools then knockouts**, or a **straight knockout**. Tournament matches count for both the overall and the tournament rankings.");
 doc.h2("As a player");
 doc.steps([
   "`+tour` shows the tournament. `+tour panel` posts buttons for the table, fixtures, bracket, leaders and teams.",
@@ -311,8 +322,8 @@ const faq = [
   ["Someone left mid-match.", "Their captain brings in a substitute with `+sub @out @in`. Or the host abandons with `+yeet` (nothing is recorded)."],
   ["Our rep stopped batting at 30.", "That's the representative run cap. The host can change it before the start with `+settings rep_run_cap <n>`."],
   ["Why isn't our rep in the bowler list?", "Reps can't bowl unless the host turns on `+settings rep_can_bowl 1`."],
-  ["My stats didn't change after a match.", "Matches under 30 legal balls, abandoned matches and (by default) matches with CPU players record nothing."],
-  ["I'm not in the rankings.", "Rankings use tournament matches only, and you need at least 2. Friendlies never count."],
+  ["My stats didn't change after a match.", "Matches under 30 legal balls, abandoned matches and (by default) matches with bot players record nothing."],
+  ["I'm not in the rankings.", "You need at least 2 matches with stats for the overall rankings, and 2 tournament matches for the tournament rankings. Check both with `+myrank`."],
   ["The bot doesn't answer in our server.", "The bot only works in servers its owner has allowed. Ask your server admin, or check the website's Status page to see if the bot is up."],
 ];
 for (const [q, a] of faq) {
@@ -332,7 +343,7 @@ doc.table(["Word", "Meaning"], [
   ["No-ball", "The bowler picked 0: one run, the ball is bowled again, no wicket possible."],
   ["Representative (R)", "A player with a run cap who usually can't bowl, used when a side is short."],
   ["Substitute (sub)", "A player who replaces someone during the match."],
-  ["CPU", "A computer player, friendlies only."],
+  ["Bot player", "A computer player (Bot 1, Bot 2 …), friendlies only."],
   ["AFK", "Away from keyboard: missing balls."],
   ["POTM", "Player of the Match."],
   ["Fixture", "A scheduled tournament match."],

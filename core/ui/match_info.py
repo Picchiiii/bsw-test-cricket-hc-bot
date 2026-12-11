@@ -272,6 +272,79 @@ def timeline_embed(mi, player, role: str, count: int = 12) -> discord.Embed:
     return e
 
 
+# ─────────────────────────────────────────────────────────────── Bat / Bowl buttons (live scoreboard)
+def current_player(mi, role: str):
+    """The batter (role 'bat') or bowler ('bowl') in play now, else whoever was in that role on the last ball."""
+    now = mi.curr_batsman if role == "bat" else mi.curr_bowler
+    if now is not None:
+        return now
+    for inn, over, ball, bi, wi, bp, wp, code in reversed(mi.ball_log):
+        ix = bi if role == "bat" else wi
+        if ix is None:
+            continue
+        pid = mi.ball_ids[ix]
+        for p in mi.featured_players():
+            if str(p.id) == pid:
+                return p
+        return None
+    return None
+
+
+def is_bowler_wicket(b: dict) -> bool:
+    """A wicket ball that counts for the bowler: both picked the same number (not a 5th-dot out)."""
+    return (b["code"] == "W" and b["pick"] is not None and b["opp_pick"] is not None
+            and int(b["pick"]) == int(b["opp_pick"]))
+
+
+def recent_line(b: dict, role: str, current_innings: int) -> str:
+    """One delivery from this player's point of view: what they picked, what the opponent picked, the result."""
+    where = f"`{b['over'] - 1}.{b['ball']}`"
+    if b["innings"] != current_innings:
+        where = f"`inns {b['innings']} • {b['over'] - 1}.{b['ball']}`"
+    code, mine, theirs = b["code"], b["pick"], b["opp_pick"]
+    if code == "A" or mine is None:
+        return f"{where} {AFK_TOKEN} missed the ball (AFK)"
+    other = "bowler" if role == "bat" else "batter"
+    head = f"{where} {'picked' if role == 'bat' else 'bowled'} **{mine}** • {other} **{theirs if theirs is not None else '—'}**"
+    if code == "W":
+        if theirs is not None and int(theirs) == int(mine):      # a clash: the bowler's wicket
+            return head + (" → ❌ **OUT**" if role == "bat" else " → 🎯 **WICKET**")
+        # the fifth dot ball in an over: out, but not the bowler's wicket
+        return head + (" → ❌ **OUT** (5th dot in the over)" if role == "bat" else " → batter out on a 5th dot (not your wicket)")
+    if code == "NB":
+        return head + " → no-ball (+1, ball replayed)"
+    runs = int(code)
+    word = {0: "dot", 4: "**FOUR**", 6: "**SIX**"}.get(runs, f"{runs} run{'s' if runs != 1 else ''}")
+    if role == "bat" and runs != int(mine):
+        word += " (capped)"
+    return f"{head} → {word}"
+
+
+def recent_inputs_embed(mi, role: str, count: int = 6) -> discord.Embed:
+    """The current batter's (or bowler's) last `count` inputs, newest last, with the wicket balls marked."""
+    player = current_player(mi, role)
+    label = "batting" if role == "bat" else "bowling"
+    icon = "🏏" if role == "bat" else "🎯"
+    if player is None:
+        return discord.Embed(title=f"{icon} Last {count} {label} inputs",
+                             description=f"No one is {label} yet.", color=theme.BLUE)
+    entries = own_entries(mi, player.id, role)[-count:]
+    e = discord.Embed(title=f"{icon} {player.name} — last {count} {label} inputs", color=theme.BLUE)
+    if not entries:
+        e.description = f"**{player.name}** hasn't {'faced' if role == 'bat' else 'bowled'} a ball yet."
+        return e
+    e.description = "\n".join(recent_line(b, role, mi.innings) for b in entries)
+    t = summarise(entries, role)
+    if role == "bat":
+        tail = f"{t['runs']} runs off these {t['balls']} balls" + (f" • out {t['outs']}" if t["outs"] else "")
+    else:
+        wk = sum(1 for b in entries if is_bowler_wicket(b))
+        tail = (f"{t['runs']} runs, {wk} wicket{'s' if wk != 1 else ''} in these balls"
+                + (f" • {t['no_balls']} no-ball{'s' if t['no_balls'] != 1 else ''}" if t["no_balls"] else ""))
+    e.set_footer(text=theme.footer_text(f"Oldest first • {tail} • {config.prefix}timeline for more"))
+    return e
+
+
 # ─────────────────────────────────────────────────────────────── +prevovers
 def prev_overs_pages(mi, player, role: str, per_page: int = 8) -> list[discord.Embed]:
     entries = own_entries(mi, player.id, role)

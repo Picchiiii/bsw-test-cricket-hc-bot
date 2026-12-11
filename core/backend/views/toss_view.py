@@ -61,7 +61,7 @@ class TossView(discord.ui.View):
             child.disabled = True
         if not self.decided and self.message:   # FIX (B18): one edit, after the loop
             try:
-                await self.message.edit(content=f"⏱️ Toss timed out. The host can run `{config.prefix}toss` again.", view=None)
+                await self.message.edit(content=f"⏱️ Toss timed out. The host or a captain can run `{config.prefix}toss` again.", view=None)
             except Exception:
                 pass
 

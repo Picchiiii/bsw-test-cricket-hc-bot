@@ -415,15 +415,21 @@ def host(bot: commands.Bot):
             await no_match(ctx)
             return
         if key is None:
-            e = theme.embed("⚙️ Match settings", color=theme.BLUE)
+            p = config.prefix
+            e = theme.embed("⚙️ Match settings", (
+                f"Tap or click a grey command to copy it, change the number, and send it.\n"
+                f"Example: `{p}settings rep_run_cap 50`"), theme.BLUE)
             for k, (desc, lo, hi) in SETTINGS.items():
                 cur = mi.match_settings.get(k)
                 if k in BOOL_SETTINGS:
                     cur = int(bool(cur))
+                shown, value = cur, cur
                 if k == "innings_overs" and cur is None:
-                    cur = f"{mi.match_settings['overs'] or '='} (overs per day)"
-                e.add_field(name=f"`{k}` = {cur}", value=f"{desc} ({lo}-{hi})", inline=False)
-            e.set_footer(text=theme.footer_text(f"Change with {config.prefix}settings <name> <value>"))
+                    value = mi.match_settings['overs'] or 0
+                    shown = f"{mi.match_settings['overs'] or '='} (overs per day)"
+                e.add_field(name=f"{k} = {shown}",
+                            value=f"{desc} ({lo}-{hi})\n`{p}settings {k} {value}`", inline=False)
+            e.set_footer(text=theme.footer_text(f"Host only, before the start • {p}settings <name> <value>"))
             await ctx.send(embed=e)
             return
         if ctx.author != mi.host:
@@ -436,7 +442,8 @@ def host(bot: commands.Bot):
             return
         key = key.lower()
         if key not in SETTINGS or value is None:
-            await ctx.send(f"Usage: `{config.prefix}settings <name> <value>` — names: {', '.join(SETTINGS)}")
+            await ctx.send(f"Usage: `{config.prefix}settings <name> <value>` — names: "
+                           + ", ".join(f"`{k}`" for k in SETTINGS))
             return
         desc, lo, hi = SETTINGS[key]
         if not lo <= value <= hi:

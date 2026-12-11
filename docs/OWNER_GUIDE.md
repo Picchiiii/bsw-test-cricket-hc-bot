@@ -155,9 +155,22 @@ The bot no longer prints a line for every database request (`httpx: HTTP Request
 | `+logs [count] [info\|warning\|error] [words]` | Recent log lines from memory (a file when long) |
 | `+errors [all]` • `+error <id> [resolve]` | Open error reports • one report in full (file) or mark it resolved |
 | `+testerror` | Raise a harmless error, to check the whole path: reply, webhook, website |
-| `+rerank` | Rebuild the player rankings now (normally automatic) |
+| `+rerank` | Rebuild the overall and tournament rankings now (normally automatic, after every match) |
 
-## 4. Reps, substitutes, CPU players and the match sheet (`config.toml` → `[game]`)
+### Prefixes and the database connection (`config.toml`)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `prefix` | `"+"` | The global prefix. It works in every server, and the help pages show it |
+| `max_prefix_length` | `5` | Longest custom prefix a server admin can set with `+prefix <new>` |
+| `[database]` `retries` | `2` | Turso closes idle connections. A request sent on a closed connection ("Server disconnected without sending a response") is sent again this many times before it counts as an error |
+| `[database]` `keepalive_seconds` | `5` | The bot closes its own idle connections after this many seconds, before Turso does |
+
+Server admins (Administrator permission) set their server's own prefix with `+prefix <new>` and remove it
+with `+prefix reset`. The global prefix keeps working in that server, and so does mentioning the bot. Custom
+prefixes are stored in the `guild_prefixes` table. The bot owner can change any server's prefix too.
+
+## 4. Reps, substitutes, bot players, analysis and the match sheet (`config.toml` → `[game]`)
 
 These are the defaults for every friendly match. Hosts can change the rep and substitution values for
 their own match with `+settings`, and tournaments have their own copies (`docs/TOURNAMENTS.md` §4).
@@ -171,12 +184,14 @@ their own match with `+settings`, and tournaments have their own copies (`docs/T
 | `scoreboard_resend_seconds` | `20` | When the score changes the live scoreboard is re-sent at the bottom of the channel (old one deleted), at most this often. Between re-sends it is edited in place |
 | `next_player_timeout` | `20` | Seconds the batting captain has to pick the next batter after a wicket (if nobody was chosen with `+np`); then the next player in the list goes in |
 | `resume_confirm_seconds` | `120` | Time both captains have to confirm a `+resume` / next day before the request expires |
-| `sub_confirm_seconds` | `60` | Time to answer the Yes/No check on `+sub` |
+| `sub_confirm_seconds` | `60` | Time the incoming player has to press Accept or Decline on a `+sub` request |
 | `afk_max_strikes` | `3` | Missed balls (in total per innings) before an AFK batter retires / an AFK bowler is replaced; the second time it's out (AFK), never the bowler's wicket / banned from bowling for the innings |
 | `squad_check_seconds` | `60` | When play resumes (next day / after a pause) the bot shows both squads for this long so captains can `+sub` absent players; **Start play** or `+resume` starts sooner. 0 = off |
 | `subs_during_match` | `true` | Allow `+sub` after the start (always allowed in the lobby) |
 | `max_subs_per_team` | `0` | Most substitutions per team per match (0 = no limit) |
-| `cpu_enabled` | `true` | Allow `+cpu add` in friendly lobbies |
-| `cpu_delay` | `1.0` | Seconds a CPU "thinks" before each pick (0 = instant) |
-| `cpu_matches_count` | `false` | `false`: a match with a CPU records no stats and pays no coins (no farming). `true`: the humans are recorded and paid |
+| `cpu_enabled` | `true` | Allow bot players (`+ab` / `+addbot`, also `+cpu add`) in friendly lobbies |
+| `cpu_delay` | `1.0` | Seconds a bot "thinks" before each pick (0 = instant) |
+| `cpu_matches_count` | `false` | `false`: a match with a bot records no stats and pays no coins (no farming). `true`: the humans are recorded and paid. The humans' picks are saved for `+analysis` either way |
+| `analysis_matches` | `50` | How many of a player's most recent finished matches `+analysis` looks at |
+| `analysis_min_balls` | `12` | Fewest inputs before `+analysis` gives tips |
 | `match_sheet_file` | `true` | Post `match_<id>.json` after every finished match |

@@ -61,8 +61,7 @@ async def test_np_chooses_the_next_batter_after_a_wicket():
     team = mi.teamA if mi.batting_turn == "A" else mi.teamB
     waiting = [p for p in team if p != mi.curr_batsman]
     choice = waiting[0]
-    # usage, wrong captain, batter already in
-    assert "Usage" in await say(w, "np", bat_cap, ch)
+    # wrong captain, batter already in
     assert "captain" in await say(w, "np", bowl_cap, ch, choice)
     assert "already batting" in await say(w, "np", bat_cap, ch, mi.curr_batsman)
     assert "will bat next" in await say(w, "np", bat_cap, ch, choice)
@@ -159,3 +158,30 @@ async def test_lobby_buttons_lock_toss_start():
     n = len(ch.messages)
     await w.click(lobby, host, "Toss")
     assert any(m.view is not None and getattr(m.view, "allowed_user", None) is not None for m in ch.messages[n:])
+
+
+@run
+async def test_np_without_a_player_opens_the_menu_for_the_captains_side():
+    from core.backend.dropdown.player_select import PlayerView
+    sw = Switch()
+    w, ch, mi, a, b = await new_match(sw)
+    await wait_until(lambda: mi.curr_batsman is not None and mi.curr_bowler is not None)
+    w.captain_mode = "ignore"                     # nobody answers the menus by themselves now
+    bat_cap = mi.captain(mi.batting_turn)
+    bowl_cap = mi.captain(mi.bowling_turn)
+    team = mi.teamA if mi.batting_turn == "A" else mi.teamB
+    not_captain = next(p for p in team if p != bat_cap)
+    assert "Only a captain" in await say(w, "np", not_captain, ch)
+    out = await say(w, "np", bat_cap, ch)
+    assert "Select your next batter" in out, out
+    menu = next(m for m in reversed(ch.messages) if isinstance(m.view, PlayerView) and m.view.player_type == "batsman")
+    assert menu.view.allowed_user == bat_cap
+    options = [pid for pid in menu.view.player_data if isinstance(pid, int)]
+    assert mi.curr_batsman.id not in options, "the batter at the crease isn't offered"
+    assert "already open" in await say(w, "np", bat_cap, ch)
+    await menu.view.apply_choice(options[-1], auto=False)
+    assert mi.nxt_batsman is not None and mi.nxt_batsman.id == options[-1]
+    # the bowling captain gets the bowler menu (or is told the one already open)
+    out = await say(w, "nextbowl", bowl_cap, ch)
+    assert "Select your next bowler" in out or "already open" in out, out
+    await stop(w, mi)

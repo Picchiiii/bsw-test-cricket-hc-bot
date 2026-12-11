@@ -18,9 +18,10 @@ def _pages():
         f"1. `{p}create` — open a lobby\n"
         f"2. Everyone `{p}join` (or press **Join Match**)\n"
         f"3. Host: `{p}so 20` overs/day and `{p}sd 3` days\n"
-        f"4. Host: `{p}toss` → captain picks Heads/Tails → winner picks Bat/Bowl\n"
+        f"4. Host or a captain: `{p}toss` → captain picks Heads/Tails → winner picks Bat/Bowl\n"
         f"5. Host: `{p}start` — then play your balls **in my DMs**\n\n"
-        f"🏆 Running a competition? See **Tournaments** in the menu (`{p}tour help`).\n\n"
+        f"🏆 Running a competition? See **Tournaments** in the menu (`{p}tour help`).\n"
+        f"⌨️ `{p}` works in every server. Server admins can add their own prefix with `{p}prefix <new>`.\n\n"
         f"Use the menu below to explore every command and rule."))
 
     pages["lobby"] = ("🏟️", "Lobby & host", (
@@ -38,21 +39,24 @@ def _pages():
         f"`{p}ll` / `{p}ul` — lock / unlock the lobby\n"
         f"`{p}ch @user` — hand over host\n"
         f"`{p}settings` — advanced rules (innings over cap, follow-on %, timers, rep run cap…)\n"
-        f"`{p}cpu add [A|B] [n]` / `{p}cpu remove <name|all>` — CPU players (friendlies)\n"
+        f"`{p}addbot [A|B] [n]` / `{p}ab` — add bot players Bot 1, Bot 2 … (friendlies); `{p}removebot <Bot n|all>` / `{p}rb`\n"
         f"`{p}yeet` — delete the lobby / abandon the match\n\n"
         "The lobby card shows the tournament and match number (for tournament matches) and every match setting, "
-        "with buttons: **Join Match**, **Leave**, **Lock/Unlock**, **Toss** and **Start** (the last three are host-only)."))
+        "with buttons: **Join Match**, **Leave**, **Lock/Unlock**, **Toss** and **Start** (Lock and Start are host-only; "
+        "the host or a captain can press Toss)."))
 
     pages["play"] = ("🏏", "Playing a match", (
-        f"`{p}toss` — host starts the toss\n"
+        f"`{p}toss` / `{p}t` — the host or either captain starts the toss\n"
         f"`{p}start` — host starts the match\n"
         f"Captains pick the **opening batter & bowler**, then an **on-deck** batter and the **next over's bowler** "
         f"from dropdowns (auto-picked after {g['selection_timeout']}s).\n\n"
         f"**Each ball:** the batter and bowler get a DM. Type a number **0–6** in the DM within "
         f"**{g['ball_timeout']}s**. Picks are blind.\n\n"
         f"`{p}score` — re-post the live scoreboard (it also moves to the bottom of the chat by itself when the "
-        f"score changes, at most every {g.get('scoreboard_resend_seconds', 20)}s)\n"
-        f"`{p}np @player` — captain picks the next batter (batting side) or next over's bowler (bowling side). "
+        f"score changes, at most every {g.get('scoreboard_resend_seconds', 20)}s). Its **Bat** and **Bowl** buttons "
+        f"show the current batter's or bowler's last 6 inputs, with the wicket balls marked (only you see them)\n"
+        f"`{p}np [@player]` — captain picks the next batter (batting side) or next over's bowler (bowling side); "
+        f"`{p}np` alone opens the menu. "
         f"If a batter is out and nobody was picked, the captain gets {g.get('next_player_timeout', 20)}s, then the next "
         f"player in the list goes in\n"
         f"`{p}scorecard [innings]` / `{p}sc` — full batting & bowling card\n"
@@ -61,7 +65,8 @@ def _pages():
         f"`{p}resume` / `{p}nd` — next day after stumps, or resume a pause (host, captain or bot owner). "
         f"**Both captains** must press Confirm within {int(g.get('resume_confirm_seconds', 120)) // 60} minutes\n"
         f"`{p}instance` / `{p}show <thing>` — match details\n"
-        f"`{p}sub <out> <in> [rep]` — that team's captain (or the bot owner) brings in a player, after a Yes/No check\n"
+        f"`{p}sub <out> <in> [rep]` — that team's captain (or the bot owner) asks a player to come in; they press "
+        f"**Accept** or **Decline**\n"
         f"`{p}matchsheet [match id]` — download the public JSON match sheet"))
 
     pages["live"] = ("📡", "During a match", (
@@ -72,19 +77,24 @@ def _pages():
         f"`{p}comm [count]` — recent commentary\n"
         f"`{p}squads` / `{p}xi` — both XIs: batted, yet to bat, bowling figures\n"
         f"`{p}required` / `{p}req` — runs needed, wickets left, overs left today and in the match\n"
-        f"`{p}np @player` — captain picks who goes next\n\n"
+        f"`{p}np @player` — captain picks who goes next\n"
+        f"`{p}analysis [@player] [bat|bowl] [match]` / `{p}an` — the numbers they pick, their patterns and tips "
+        f"(saved matches, or `match` for this one)\n"
+        "**Bat** / **Bowl** buttons on the live scoreboard: the last 6 inputs of the batter or bowler in now\n\n"
         "Ball DMs show the score, the situation (lead/target), this over and your AFK count."))
 
-    pages["squad"] = ("🎗️", "Reps, subs & CPUs", (
+    pages["squad"] = ("🎗️", "Reps, subs & bots", (
         "**Representatives (R)**\n"
         f"• Join with `{p}join rep`; the host can mark someone with `{p}setrep <player> on|off`\n"
         f"• A rep may score at most **{g.get('rep_run_cap', 30)}** runs an innings (host: `{p}settings rep_run_cap <n>`, 0 = no cap). "
         "Runs past the cap don't count; on reaching it the rep is **retired out** (a wicket) — or retired not out with "
         f"`{p}settings rep_retire_counts_wicket 0`\n"
         f"• Reps **don't bowl** unless `{p}settings rep_can_bowl 1`. A side needs at least one non-rep to start\n"
-        "• Reps are shown as **(R)** on every scorecard and the website\n\n"
+        "• Reps are shown as **(R)** on every scorecard and the website\n"
+        "• A rep's runs count for the team, but **not** for the rep's own stats, coins, leaderboards or rankings\n\n"
         "**Substitutes**\n"
-        f"• `{p}sub <out> <in>` — that team's captain or the bot owner, confirmed with **Yes/No**. Players from the "
+        f"• `{p}sub <out> <in>` — that team's captain or the bot owner asks; the player coming in must press "
+        f"**Accept** (or **Decline**), and the captain can **Cancel**. Players from the "
         f"other team can't be brought in. **Friendly:** anyone who isn't already in the match. "
         f"**Tournament:** a player from the team's registered squad (organisers can allow outsiders with `{p}tour subs on`)\n"
         "• When play resumes (next day or after a pause) the bot shows both squads first — sub anyone who isn't "
@@ -92,10 +102,11 @@ def _pages():
         "• Mid-match the substitute takes over straight away — at the crease, in the over (a rep can't bowl, so "
         "someone else finishes it) and as captain if needed. The outgoing player's figures stay on the card\n"
         f"• Limit per team: `{p}settings max_subs_per_team <n>`\n\n"
-        "**CPU players** (friendly matches only)\n"
-        f"• `{p}cpu add [A|B] [count]`, `{p}cpu remove <name|all>` — host, in the lobby\n"
-        "• CPUs play their own numbers and make captain calls instantly"
-        + ("; matches with a CPU don't count for stats or coins" if not g.get("cpu_matches_count") else "")
+        "**Bot players** (friendly matches only)\n"
+        f"• `{p}ab [A|B] [count]` (`{p}addbot`) adds **Bot 1**, **Bot 2** …; `{p}rb <Bot n|all>` (`{p}removebot`) "
+        "takes them out — host, in the lobby\n"
+        "• Bots play their own numbers and make captain calls instantly"
+        + ("; matches with a bot don't count for stats or coins" if not g.get("cpu_matches_count") else "")
         + "\n\n**Match sheet** — when a match ends the result comes with `match_<id>.json` "
         f"(teams, rules, every innings, substitutions, player totals). `{p}matchsheet [id]` gets it again."))
 
@@ -150,12 +161,16 @@ def _pages():
         f"`{p}userstats [@user] [overall|friendly|tournament|tours|matches]` / `{p}stats` — buttons switch between "
         f"overall, friendly-only, tournament-only, each tournament, and past matches. Add `image` (or press "
         f"**🖼️ Image**) for a picture card\n"
-        f"`{p}rankings [batting|bowling|allrounder]` / `{p}icc` — ICC-style player rankings from tournament matches "
+        f"`{p}rankings [batting|bowling|allrounder] [overall|tournament]` / `{p}icc` — ICC-style player rankings. "
+        f"**Overall** uses every match; **tournament** uses every tournament match, all tournaments combined "
         f"(`{p}rankings how` explains them)\n"
-        f"`{p}myrank [@user]` — a player's three rankings, best rating and movement\n"
+        f"`{p}myrank [@user]` — a player's rankings in both tables, best rating and movement\n"
         f"`{p}compare @a [@b] [overall|friendly|tournament]` — two players side by side\n"
         f"`{p}matchlog [@user]` / `{p}ml` — recent matches\n"
-        f"`{p}leaderboard <runs|wickets|coins|wins|matches|average|highest|hattricks|sixes|potm> [server]` / `{p}lb`\n"
+        f"`{p}analysis [@player] [bat|bowl] [match]` / `{p}an` — which numbers you pick, what happens on each, the "
+        f"patterns an opponent could read, and tips\n"
+        f"`{p}leaderboard <runs|wickets|coins|wins|matches|average|highest|hattricks|sixes|potm> [tournament] [server]` "
+        f"/ `{p}lb` — overall (every match), or `tournament` for all tournaments combined\n"
         f"`{p}setdesc <text>` — profile description\n"
         f"`{p}exportprofile` — download your profile (HandCricket JSON format)"
         + (f"\n\n🌐 Live matches & full stats: {config.website_url}" if config.website_url else "")))

@@ -155,6 +155,26 @@ CREATE TABLE IF NOT EXISTS user_blacklist (
     added_at INTEGER
 );
 
+-- A server's own command prefix (+prefix). The global prefix from config.toml always works as well.
+CREATE TABLE IF NOT EXISTS guild_prefixes (
+    guild_id TEXT PRIMARY KEY,
+    prefix TEXT NOT NULL,
+    set_by TEXT,
+    updated_at INTEGER
+);
+
+-- Every player's picks in each finished match, for +analysis. seq is a JSON list of
+-- [pick, opponent's pick, result code] per delivery (code: runs "0"-"6", "W", "NB", "A" = AFK).
+CREATE TABLE IF NOT EXISTS player_inputs (
+    match_id TEXT NOT NULL,
+    userid TEXT NOT NULL,
+    role TEXT NOT NULL,
+    seq TEXT DEFAULT '[]',
+    created_at INTEGER,
+    PRIMARY KEY (match_id, userid, role)
+);
+CREATE INDEX IF NOT EXISTS idx_player_inputs_user ON player_inputs(userid, created_at);
+
 -- Roles and channels of servers that run tournaments (lets the website show pickers).
 CREATE TABLE IF NOT EXISTS guild_meta (
     guild_id TEXT PRIMARY KEY,

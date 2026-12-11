@@ -11,6 +11,8 @@ from .commands.live import live
 from .commands.admin import admin
 from .commands.rankings import rankings_commands
 from .commands.diagnostics import diagnostics
+from .commands.server import server_settings
+from .commands.analysis import analysis
 
 
 def load(bot):
@@ -25,5 +27,7 @@ def load(bot):
     admin(bot)
     rankings_commands(bot)
     diagnostics(bot)
+    server_settings(bot)
+    analysis(bot)
     help_command(bot)
     error_handler(bot)

@@ -153,8 +153,9 @@ async def test_toss_and_start_guards():
     await w.cmd("join", late, ch)
     await w.cmd("start", p[0], ch)
     assert "overs per day" in last(ch) and "toss" in last(ch)
-    await w.cmd("toss", late, ch)
-    assert "Only the host" in last(ch)
+    outsider = make_players(w, ["Watcher"])[0]
+    await w.cmd("toss", outsider, ch)
+    assert "Only the host or a captain" in last(ch), "someone outside the match can't toss (captains can)"
     await w.cmd("toss", p[0], ch)
     toss = ch.messages[-1]
     wrong = mi.teamA_captain if toss.view.allowed_user != mi.teamA_captain else mi.teamB_captain
@@ -259,3 +260,50 @@ async def test_scorecard_score_help_and_error_handler():
     assert "No active match" in last(ch) or "Missing required argument" in last(ch)
     await w.cmd("dump", a[0], ch)
     assert "Only the bot owner" in last(ch)
+
+
+@run
+async def test_server_admins_set_a_custom_prefix_and_the_global_one_keeps_working():
+    from core.backend.prefixes import Prefixes, prefix_problem
+    from core.config import config
+    w = World()
+    await w.setup()
+    ch = w.channel()
+    player, admin = make_players(w, ["Player", "Admin"])
+    admin.member.guild_permissions = discord.Permissions(administrator=True)
+    G = config.prefix
+    assert w.bot.prefixes.for_guild(w.guild) == [G]
+    await w.cmd("prefix", player, ch)
+    assert "Global prefix" in last(ch) and "no custom prefix" in last(ch)
+    await w.cmd("prefix", player, ch, "!")
+    assert "Only a server admin" in last(ch) and w.bot.prefixes.custom(w.guild) is None
+    await w.cmd("prefix", admin, ch, "bsw")
+    assert "now `bsw`" in last(ch)
+    assert w.bot.prefixes.for_guild(w.guild) == ["bsw", G]
+    await w.cmd("setprefix", admin, ch, G * 2)
+    assert w.bot.prefixes.for_guild(w.guild) == [G * 2, G], "the longer prefix is tried first"
+    # saved: a restarted bot loads it again; other servers only have the global prefix
+    fresh = Prefixes(w.bot)
+    await fresh.load()
+    assert fresh.custom(w.guild) == G * 2
+    assert fresh.for_guild(discord.Guild("Elsewhere")) == [G]
+    for bad in ("", "toolongprefix", "a b", "<@", "`x"):
+        assert prefix_problem(bad), bad
+    await w.cmd("prefix", admin, ch, "reset")
+    assert "removed" in last(ch) and w.bot.prefixes.for_guild(w.guild) == [G]
+    assert await w.db.fetch("SELECT * FROM guild_prefixes") == []
+
+
+
+@run
+async def test_settings_list_shows_a_copyable_command_for_each_setting():
+    from core.config import config
+    w, ch, p, mi = await lobby(2)
+    await w.cmd("settings", p[1], ch)
+    e = ch.messages[-1].embeds[0]
+    values = {f.name.split(" = ")[0]: f.value for f in e.fields}
+    cap = mi.match_settings["rep_run_cap"]
+    assert f"`{config.prefix}settings rep_run_cap {cap}`" in values["rep_run_cap"]
+    assert all(f"`{config.prefix}settings {k} " in v for k, v in values.items()), values
+    await w.cmd("settings", p[0], ch, "nope")
+    assert "`rep_run_cap`" in last(ch)

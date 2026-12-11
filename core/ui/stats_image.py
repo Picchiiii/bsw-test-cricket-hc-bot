@@ -105,7 +105,7 @@ def render_stats_card(data: dict) -> bytes:
         x = PAD + i * (chip_w + 16)
         rk = rankings.get(kind)
         d.rounded_rectangle([x, y, x + chip_w, y + 78], radius=14, fill=BOARD_DEEP if rk else HEAD, outline=LINE)
-        label = f"{KIND_LABELS[kind]} ranking"
+        label = f"{data.get('rank_scope', '')} {KIND_LABELS[kind].lower()} ranking".strip().capitalize()
         if rk:
             colour = MEDALS.get(rk["rank"], CHALK)
             d.text((x + 18, y + 10), label, font=load_font(16), fill=SOFT)
@@ -155,8 +155,9 @@ def render_stats_card(data: dict) -> bytes:
     return to_png(img)
 
 
-def render_rankings(kind: str, rows: list[dict], total: int | None = None) -> bytes:
-    """The rankings table for one kind (batting | bowling | allrounder): the first 20 rows given."""
+def render_rankings(kind: str, rows: list[dict], total: int | None = None, scope: str = "tournament") -> bytes:
+    """The rankings table for one kind (batting | bowling | allrounder) and scope (overall | tournament):
+    the first 20 rows given."""
     from PIL import Image, ImageDraw
     from core.tournament.rankings import KIND_LABELS, movement
     W, ROW = 1100, 50
@@ -166,8 +167,10 @@ def render_rankings(kind: str, rows: list[dict], total: int | None = None) -> by
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, 120], fill=BOARD)
     d.rectangle([0, 112, W, 120], fill=GOLD)
-    d.text((PAD, 20), f"{KIND_LABELS.get(kind, kind)} rankings", font=load_font(40, True), fill=CHALK)
-    sub = "ICC-style ratings from tournament matches"
+    word = "Tournament" if scope == "tournament" else "Overall"
+    d.text((PAD, 20), f"{word} {KIND_LABELS.get(kind, kind).lower()} rankings", font=load_font(40, True), fill=CHALK)
+    sub = ("ICC-style ratings from every tournament match" if scope == "tournament"
+           else "ICC-style ratings from every match")
     if total is not None:
         sub += f" • {total} ranked player{'s' if total != 1 else ''}"
     d.text((PAD, 74), sub, font=load_font(20), fill=SOFT)
@@ -188,7 +191,7 @@ def render_rankings(kind: str, rows: list[dict], total: int | None = None) -> by
     y += 44
     if not rows:
         d.text((PAD + 14, y + 14), f"Nobody is ranked yet — players need {config.rankings.get('min_matches', 2)} "
-                                   f"tournament matches.", font=load_font(20), fill=MUTED)
+                                   f"{'tournament ' if scope == 'tournament' else ''}matches.", font=load_font(20), fill=MUTED)
     f_row, f_b = load_font(21), load_font(22, True)
     for i, r in enumerate(rows):
         top = y + i * ROW
@@ -218,5 +221,5 @@ def render_rankings(kind: str, rows: list[dict], total: int | None = None) -> by
         bar_x = laid[2][1] + 14
         bar_w = laid[2][2] - 28
         d.rectangle([bar_x, top + ROW - 8, bar_x + bar_w * min(1, r["rating"] / 1000), top + ROW - 5], fill=medal or SOFT)
-    draw_footer(d, W, H, f"{config.bot_name} • {config.prefix}rankings {kind}")
+    draw_footer(d, W, H, f"{config.bot_name} • {config.prefix}rankings {kind} {scope}")
     return to_png(img)

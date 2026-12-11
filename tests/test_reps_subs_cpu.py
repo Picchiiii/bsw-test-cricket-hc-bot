@@ -151,16 +151,25 @@ async def test_lobby_substitute_can_be_anyone_outside_the_match():
     assert "belongs to the opposing team" in last(ch), "an opponent can never be subbed in"
     await w.cmd("sub", p[1], ch, p[2].member, extra[1].member)
     assert "Only **Team A**'s captain" in last(ch), "B's captain can't sub A's players"
-    # the captain is asked to confirm: No cancels it
+    # the incoming player is asked: only they can Accept / Decline, only the captain can Cancel
     w.auto_confirm_subs = False
     import asyncio as _a
     task = _a.ensure_future(w.cmd("sub", p[0], ch, p[2].member, extra[1].member))
-    await wait_until(lambda: "Confirm substitution" in last(ch))
-    await w.click(ch.messages[-1], p[1], "No")      # someone else can't answer
-    await w.click(ch.messages[-1], p[0], "No")
+    await wait_until(lambda: "Substitution request" in last(ch))
+    req = ch.messages[-1]
+    assert extra[1].member.mention in (req.content or "")
+    await w.click(req, p[0], "Accept")             # the captain can't accept for them
+    await w.click(req, p[1], "Cancel")             # nor can another player cancel
+    assert not req.view.is_finished()
+    await w.click(req, extra[1], "Decline")
     await task
-    assert "cancelled" in ch.all_text() and p[2].member in mi.teamA
-    w.auto_confirm_subs = True
+    assert "declined" in ch.all_text() and p[2].member in mi.teamA and extra[1].member not in mi.players
+    task = _a.ensure_future(w.cmd("sub", p[0], ch, p[2].member, extra[1].member))
+    await wait_until(lambda: "Substitution request" in last(ch) and ch.messages[-1] is not req)
+    await w.click(ch.messages[-1], p[0], "Cancel")
+    await task
+    assert "cancelled by the captain" in ch.all_text() and p[2].member in mi.teamA
+    w.auto_confirm_subs = True       # from here the incoming player presses Accept
     # a friendly: anyone who isn't in the match — no bench needed
     await w.cmd("sub", p[0], ch, p[2].member, extra[1].member)
     assert "comes in for" in last(ch)
@@ -447,6 +456,9 @@ async def test_cpu_players_fill_a_lobby_and_play_a_full_match_without_counting()
         check_card_consistency(card)
     # CPUs got no DMs and the match didn't count
     assert await w.db.fetch("SELECT * FROM profiles") == []
+    # the human's picks are still saved for +analysis (practice against bots counts there), the bots' are not
+    rows = await w.db.fetch("SELECT DISTINCT userid FROM player_inputs WHERE match_id = ?", [mi.match_id])
+    assert [r["userid"] for r in rows] == [str(host.member.id)]
     result_msg = next(m for m in reversed(ch.messages) if any(f.filename.endswith(".json") for f in m.files))
     sheet = json.loads(next(f for f in result_msg.files if f.filename.endswith(".json")).fp.getvalue())
     assert sheet["cpu_match"] is True
@@ -549,3 +561,46 @@ async def test_soak_concurrent_matches_with_reps_cpus_and_random_play():
                     assert r["runs"] <= cap
             if not mi.match_settings["rep_can_bowl"]:
                 assert not any(r["rep"] for r in card["bowling"])
+
+
+@run
+async def test_addbot_names_bots_by_number_and_removebot_takes_them_out():
+    w = World()
+    await w.setup()
+    ch = w.channel()
+    host, guest = make_players(w, ["Host", "Guest"])
+    await w.cmd("create", host, ch)
+    mi = w.bot.active_matches[ch.id]
+    await w.cmd("ab", host, ch, "B", "2")
+    assert [p.name for p in mi.teamB] == ["Bot 1", "Bot 2"], [p.name for p in mi.teamB]
+    await w.cmd("addbot", host, ch)
+    assert "Bot 3" in [p.name for p in mi.players]
+    await w.cmd("ab", guest, ch)
+    assert "Only the host" in last(ch)
+    await w.cmd("rb", host, ch, "Bot", "2")
+    assert "Bot 2" not in [p.name for p in mi.players] and "Removed **Bot 2**" in last(ch)
+    await w.cmd("ab", host, ch, "B")
+    assert "Bot 2" in [p.name for p in mi.teamB], "the lowest free number is reused"
+    await w.cmd("removebot", host, ch, "all")
+    assert not any(getattr(p, "is_cpu", False) for p in mi.players)
+
+
+@run
+async def test_captains_can_do_the_toss():
+    from core.backend.views.toss_view import TossView
+    w = World()
+    await w.setup()
+    ch = w.channel()
+    host, a2, b1, b2 = make_players(w, ["Host", "A2", "B1", "B2"])
+    await w.cmd("create", host, ch)
+    for p in (b1, a2, b2):
+        await w.cmd("join", p, ch)
+    mi = w.bot.active_matches[ch.id]
+    outsider = [p for p in (a2, b1, b2) if p.member not in (mi.teamA_captain, mi.teamB_captain)][0]
+    captain = mi.teamB_captain if mi.teamB_captain != host.member else mi.teamA_captain
+    assert captain != host.member
+    await w.cmd("toss", outsider, ch)
+    assert "Only the host or a captain" in last(ch)
+    n = len(ch.messages)
+    await w.cmd("t", captain, ch)
+    assert any(isinstance(m.view, TossView) for m in ch.messages[n:]), "a captain who isn't the host can toss"

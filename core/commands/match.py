@@ -35,8 +35,8 @@ def start_problems(mi) -> list[str]:
 
 async def run_toss(mi, channel, author) -> str | None:
     """The toss, shared by the toss command and the lobby's Toss button. Returns an error message, or None."""
-    if author.id != mi.host.id:
-        return "Only the host can conduct the toss."
+    if not can_control(mi, author):
+        return "Only the host or a captain can conduct the toss."
     if mi.game_started:
         return "The match has already started."
     if not mi.teamA or not mi.teamB or not mi.teamA_captain or not mi.teamB_captain:
@@ -93,7 +93,7 @@ def match(bot: commands.Bot):
     def get_match(ctx):
         return ctx.bot.active_matches.get(ctx.channel.id)
 
-    @bot.command(name="toss", help="Conduct a toss to decide which team will bat or bowl first.", aliases=["t"])
+    @bot.command(name="toss", help="Host or a captain: toss to decide which team bats or bowls first.", aliases=["t"])
     @commands.guild_only()
     async def toss(ctx: commands.Context):
         mi = get_match(ctx)

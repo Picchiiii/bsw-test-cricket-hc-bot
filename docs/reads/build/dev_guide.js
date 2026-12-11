@@ -48,9 +48,10 @@ doc.table(["Feature", "Summary"], G.features.map((f) => [f.title, `${f.text} ${f
 doc.h2("Roles");
 doc.table(["Role", "Who", "Powers"], [
   ["Player", "Anyone in a match", "Plays balls in DMs; live info commands"],
-  ["Host", "Whoever ran +create", "Lobby set-up, toss, start, pause, resume, abandon"],
-  ["Captain", "First player of a team (or set by +cc)", "Toss call, batting order, bowling changes, +np, declare, follow-on, substitutes, resume confirmation"],
+  ["Host", "Whoever ran +create", "Lobby set-up, toss, start, pause, resume, abandon, bot players"],
+  ["Captain", "First player of a team (or set by +cc)", "Toss (start and call), batting order, bowling changes, +np, declare, follow-on, substitutes, resume confirmation"],
   ["Organiser", "Tournament host, staff, organiser role, Manage Server", "Runs the tournament; Administrator needed to create one"],
+  ["Server admin", "Administrator permission in a server", "The server's own prefix (+prefix); creating a tournament"],
   ["Owner", "owner_ids in config.toml + OWNER_IDS in .env (else the application owner)", "Everything, plus the owner commands (section 16) and the website owner console"],
 ], [2, 4, 6]);
 
@@ -155,7 +156,7 @@ doc.steps([
   "`+create` (`commands/host.py`) makes a `MatchInstance` for the channel, stores it in `bot.active_matches` and posts the lobby card with `JoinMatchView` (Join Match, Leave, Lock, Toss, Start). In a server with a running tournament it first asks whether this is a tournament match.",
   "`+join` / the button call `lobby.try_join()`, which places the player in the smaller team (or their tournament team), handles `rep` and `sub A|B`, and refuses a player already busy in another match (`player_busy_elsewhere`).",
   "Host commands change the instance (overs, days, names, captains, settings). In tournament lobbies these are locked; the tournament's settings apply.",
-  "`run_toss()` and `run_start()` (`commands/match.py`) are shared by the commands and the buttons. `start_problems()` checks teams, captains, a non-rep bowler on each side, and maintenance mode.",
+  "`run_toss()` and `run_start()` (`commands/match.py`) are shared by the commands and the buttons. The host or either captain may toss (`permissions.can_control`); only the host starts. `start_problems()` checks teams, captains, a non-rep bowler on each side, and maintenance mode.",
 ]);
 doc.h2("The match loop (core/backend/game.py)");
 doc.code(`Game.start_game() → start_task() → run()
@@ -204,18 +205,24 @@ doc.bullets([
   "After resuming, `squad_check()` shows both squads for `squad_check_seconds` so captains can `+sub` absent players; **Start play** begins sooner.",
   "Any unexpected error inside the match task pauses and saves the match instead of killing it, and is reported (section 11).",
 ]);
-doc.h2("Reps, substitutes and CPUs");
+doc.h2("Reps, substitutes and bot players");
 doc.bullets([
   "**Representatives (R):** run cap `rep_run_cap` (default 30), don't bowl unless `rep_can_bowl`, retire out (a wicket) or not out per `rep_retire_counts_wicket`, limit `max_reps_per_team`.",
-  "**Substitutes** (`commands/squad.py`): the team's captain or the owner. Opponents are always refused. Friendlies: anyone not in the match (optional bench via `+join sub A|B`). Tournaments: the team's squad unless `+tour subs on`. `SubConfirmView` asks Yes/No, and the whole request is checked again after Yes. `Game.substitution_problem()` holds the rules; mid-match the sub takes the crease or finishes the over.",
-  "**CPU players** (`backend/cpu.py`, `+cpu`): friendlies only; pick numbers after `cpu_delay`, never bowl no-balls, captain instantly. By default a match with a CPU records no stats and pays no coins (`cpu_matches_count`).",
+  "**Substitutes** (`commands/squad.py`): the team's captain or the owner. Opponents are always refused. Friendlies: anyone not in the match (optional bench via `+join sub A|B`). Tournaments: the team's squad unless `+tour subs on`. `SubAcceptView` sends the incoming player Accept / Decline buttons (the captain who asked can Cancel; a bot coming in is accepted at once), and the whole request is checked again after Accept. `Game.substitution_problem()` holds the rules; mid-match the sub takes the crease or finishes the over.",
+  "**Bot players** (`backend/cpu.py`; `+addbot`/`+ab`, `+removebot`/`+rb`, older `+cpu`): named `Bot <id>` with the lowest free id; friendlies only; pick numbers after `cpu_delay`, never bowl no-balls, captain instantly. By default a match with a bot records no stats and pays no coins (`cpu_matches_count`), but the humans' picks are saved for `+analysis`.",
+]);
+doc.h2("Live scoreboard buttons and input analysis");
+doc.bullets([
+  "`Game.live_view()` puts a `LiveScoreView` (`views/utilites_view.py`) under the live scoreboard: the match page link plus **Bat** and **Bowl**. They answer with an ephemeral `match_info.recent_inputs_embed(mi, role)`: the last 6 entries of `mi.ball_log` for the batter or bowler in now (`own_entries`). A `W` counts as the bowler's wicket only when both picks are equal (`is_bowler_wicket`); otherwise it was a 5th-dot out.",
+  "`record_match` calls `analysis.record_inputs`, which saves `[innings, pick, opponent's pick, code]` per delivery for each human, per match and role, in `player_inputs` (`INSERT OR IGNORE`, so it is idempotent).",
+  "`analysis.analyse()` works on plain lists: counts, runs and outs per number, repeats and follow-ups within an innings, variety (normalised entropy) and style. `tips()` turns these into advice once there are `analysis_min_balls` inputs. `+analysis` (`commands/analysis.py`) combines the last `analysis_matches` saved matches with the match in play in the channel.",
 ]);
 doc.h2("The end of a match");
 doc.steps([
   "The result text, Player of the Match (runs and wickets across the match) and the final scorecard picture are posted.",
   "`economy/profiles.py` records every player's figures in `player_match_stats` and their profile, and pays coins, in one atomic, idempotent batch (a restart can never pay twice). Matches under `min_balls_for_rewards` legal balls pay and record nothing.",
   "`match_sheet.py` builds the public JSON match sheet and posts `match_<id>.json`.",
-  "For tournament matches, `TournamentManager` records the fixture result, refreshes tables, posts the points-table picture after group matches, advances the knockout, and `rankings.refresh()` runs.",
+  "For tournament matches, `TournamentManager` records the fixture result, refreshes tables, posts the points-table picture after group matches and advances the knockout. After every match with stats, `rankings.refresh()` runs.",
   "`+yeet` abandons: nothing is recorded; a tournament fixture goes back to \"to be played\". The owner's `+forceend` sets a result and finalises normally.",
 ]);
 
@@ -235,6 +242,7 @@ doc.bullets([
 // ── 8
 doc.h1("8. The database");
 doc.p("Turso in production; SQLite in the tests (`DB_BACKEND=sqlite`). `core/backend/turso/db.py` gives both the same API (`execute`, `fetchone`, `fetchall`, `batch` for atomic multi-statement writes). Tables are created from `schemas.sql` with `CREATE TABLE IF NOT EXISTS`; new columns go in the `MIGRATIONS` list in `db.py`.");
+doc.p("Turso closes idle HTTP connections. The client closes its own first (`[database] keepalive_seconds`) and sends a request again when the connection was already closed (`RemoteProtocolError`, `ConnectError`, `ConnectTimeout`, `PoolTimeout`; `[database] retries`). In those cases Turso never got the request, so sending it again is safe.");
 const TABLES = {
   ongoing_matches: "Saved state of lobbies and running matches (restored on start-up)",
   matches: "Public match snapshot: live and finished matches, read by the website",
@@ -258,7 +266,9 @@ const TABLES = {
   bot_errors: "Error reports with full context (trimmed to keep_errors)",
   bot_events: "Start, stop, reconnect, server join and leave",
   bot_uptime: "Heartbeats per hour, for the uptime bars (90 days)",
-  player_rankings: "Batting, bowling and all-rounder ratings, ranks, movement and bests",
+  player_rankings: "Batting, bowling and all-rounder ratings, ranks, movement and bests. Tournament rows use the plain kind (`batting`); overall rows use `overall:batting` etc.",
+  guild_prefixes: "Each server's own command prefix (+prefix); the global prefix always works too",
+  player_inputs: "Every human's picks per finished match and role, for +analysis",
 };
 doc.table(["Table", "Holds"], F.tables.map((t) => [t, TABLES[t] || ""]), [3, 8], { mono: [0] });
 doc.h2("Rules");
@@ -275,6 +285,8 @@ doc.h1("9. Stats, profiles and coins");
 doc.bullets([
   "`economy/profiles.py`: profiles, coins and match recording. Profile columns use the HandCricket bot's names (`matches_played`, `runs`, `wickets`, `batting_average` = runs / wickets_lost, `match_log`…), so `+exportprofile` and the owner's `+importprofile` work with HandCricket JSON.",
   "`ui/player_stats.py`: the scopes **Overall** (the profile), **Friendly** and **Tournament** (from `player_match_stats` joined to `matches.tournament_id`, added up with `tournament.logic.aggregate_players()`), **Per tournament** and **Past matches**. `StatsView` switches with buttons; its **Image** button calls `card_file()`, which renders `ui/stats_image.render_stats_card()` in a worker thread.",
+  "`aggregate_player()` skips the **batting** of a representative (`rep` on the batting row): a rep's runs count for the team and the scorecard, but not for their profile, coins, `player_match_stats`, leaderboards or rankings. Their bowling still counts. Old records are not recomputed.",
+  "Leaderboards (`commands/economy.py`, website `api/leaderboard.js`): **overall** sorts `profiles`; **tournament** sorts the same column names from a SQL sum over `player_match_stats` joined to `matches` with a `tournament_id` (`TOURNAMENT_TOTALS_SQL` / `TOURNAMENT_TOTALS`). There is no tournament coins board.",
   "`economy/settings.py`: amounts and switches the owner can change live (`+eco config`), stored in `bot_settings` with config.toml as defaults.",
   "`economy/shop.py`: the cosmetic catalogue (titles, colours, badges). Coins never affect a match.",
   "Rewards (config `[economy]`): participation, win/draw/tie, per run, per wicket, fifty, hundred, five-for, hat-trick, POTM; daily (with streak bonus) and weekly.",
@@ -299,14 +311,15 @@ doc.table(["Module", "Role"], [
 ], [4, 8], { mono: [0] });
 doc.p("Formats: league, pools then knockout, or knockout. Tournament matches are normal matches marked with `MatchInstance.tournament` (saved with the match); the lobby admits only the two teams' players and uses the tournament's rules. Drawn knockout matches use the first-innings lead by default.");
 doc.h2("Rankings formula (tournament/rankings.py)");
+doc.p("There are two **scopes**, worked out the same way from different lines of `player_match_stats`: **overall** (every match with stats) and **tournament** (lines whose match has a `tournament_id`, all tournaments combined). `compute_all()` runs `compute()` once per scope. In `player_rankings`, tournament rows keep the plain kind and overall rows are stored as `overall:<kind>` (`stored_kind()` / `split_kind()`), so older website code still reads the tournament tables. `table()`, `for_player()` and `counts()` take a `scope`; `+rankings` and the website default to overall.");
 doc.steps([
-  "**Match points.** Batting: runs × a strike-rate factor (player SR ÷ average SR of all tournament matches, kept between 0.7 and 1.4) + 10 for a fifty, 25 for a hundred, +10% if not out. Bowling: 20 per wicket + half the runs saved against the average economy + 15 for five wickets + 20 for a hat-trick + 2 per maiden, never below 0. Both × the stage weight (knockout 1.15, semi 1.25, final 1.4) and × 1.05 for a win.",
+  "**Match points.** Batting: runs × a strike-rate factor (player SR ÷ average SR of all matches in that scope, kept between 0.7 and 1.4) + 10 for a fifty, 25 for a hundred, +10% if not out. Bowling: 20 per wicket + half the runs saved against the average economy + 15 for five wickets + 20 for a hat-trick + 2 per maiden, never below 0. Both × the stage weight (knockout 1.15, semi 1.25, final 1.4) and × 1.05 for a win.",
   "**Weighted average.** Each older match counts `match_decay` (0.9) times the next; a match counts half once `half_life_days` (180) old.",
   "**Experience.** Fewer than `full_rating_matches` (8) scale the average down on a square-root curve.",
   "**Scale.** rating = 1000 × x ÷ (x + typical), where typical is everyone's average match points; about 500 is average.",
   "**All-rounders.** batting × bowling ÷ 1000, for players with both ratings.",
 ]);
-doc.p("`refresh(db)` rebuilds `player_rankings` only when a signature (row count, newest line, totals, the `[rankings]` settings) changed, keeping previous rank (▲ ▼), best rating and best rank. It runs after each tournament match, on start-up and via `+rerank`. The website only reads the table.");
+doc.p("`refresh(db)` rebuilds `player_rankings` only when a signature (row count, newest line, totals, the `[rankings]` settings) changed, keeping previous rank (▲ ▼), best rating and best rank. It runs after every match, on start-up and via `+rerank`. The website only reads the table.");
 
 // ── 11
 doc.h1("11. Logging, errors, webhooks and status");
@@ -327,7 +340,8 @@ doc.h1("12. Access, permissions and moderation");
 doc.bullets([
   "**Whitelist** (`backend/access.py`, `[access]`): with `whitelist_enabled`, only servers allowed with `+server allow` can use the bot. Optional expiry, owner DM on join, `leave_unlisted`.",
   "**Moderation** (`backend/moderation.py`): the user blacklist (`user_blacklist`) as a global command check, and maintenance mode (`bot_settings['bot.maintenance']`) which blocks new lobbies and starts for everyone but the owner.",
-  "**Permissions** (`backend/permissions.py`): `can_pause`, `can_resume`, `can_set_next`. Tournament permissions in `tournament/manager.py`. Never copy a check: call these.",
+  "**Prefixes** (`backend/prefixes.py`): `bot.command_prefix` returns the mentions, the global `config.prefix` and the server's own prefix from `guild_prefixes` (longest first). Server admins change it with `+prefix` (`commands/server.py`).",
+  "**Permissions** (`backend/permissions.py`): `can_control` (host or captain: the toss), `can_pause`, `can_resume`, `can_set_next`. Tournament permissions in `tournament/manager.py`. Never copy a check: call these.",
   "**Owner** IDs: `owner_ids` in config.toml plus `OWNER_IDS` in .env; empty means the Discord application's owner. Owner commands use `@commands.is_owner()` and `hidden=True`.",
 ]);
 
@@ -423,7 +437,8 @@ const TESTDOC = {
   "tests/test_persistence.py": "Restarts: resuming after a pause or a crash, lobbies and stumps surviving, many matches at once, one match per player, the live snapshot for the website.",
   "tests/test_scorecard_image.py": "The scorecard picture at stumps and the result, long names and full teams, and the result still posting without Pillow.",
   "tests/test_smoke.py": "A full random match from start to finish.",
-  "tests/test_turso.py": "The Turso client (types, batches, errors) and a full match on the Turso backend.",
+  "tests/test_turso.py": "The Turso client (types, batches, errors, retrying a closed connection) and a full match on the Turso backend.",
+  "tests/test_analysis.py": "Input analysis and tips, the Bat / Bowl scoreboard buttons, and +analysis before and after a match.",
   "tests/test_website.py": "Runs the website's API and tournament/login checks against the bot on the fake Turso (needs node).",
 };
 doc.table(["File", "Tests", "Covers"], F.tests.map((t) => [t.file.replace("tests/", ""), String(t.tests), t.doc || TESTDOC[t.file] || ""]), [3, 1, 9], { mono: [0], size: 17 });

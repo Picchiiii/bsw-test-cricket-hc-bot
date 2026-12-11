@@ -1,4 +1,10 @@
-"""Player rankings, ICC style, built only from tournament matches.
+"""Player rankings, ICC style, in two scopes:
+
+* **overall**: every recorded match (friendlies and tournaments);
+* **tournament**: every tournament match in history, all tournaments combined.
+
+Both use the same method. Tournament rows are stored under the plain kinds ("batting", "bowling",
+"allrounder"); overall rows under "overall:batting" etc. (`stored_kind`), so older readers keep working.
 
 How a rating is made (the numbers live in config.toml [rankings]):
 
@@ -16,9 +22,9 @@ How a rating is made (the numbers live in config.toml [rankings]):
    An average player is about 500; the scale never passes 1000.
 5. **All-rounders.** batting rating × bowling rating / 1000 (as the ICC does), for players with both ratings.
 
-Players need `min_matches` tournament matches, and drop out after `inactive_days` without one.
+Players need `min_matches` matches in that scope, and drop out after `inactive_days` without one.
 `refresh(db)` rebuilds the `player_rankings` table (the website reads it too). It only does the work when
-tournament matches were added or removed since the last time, and keeps each player's previous rank (for the
+matches were added or removed since the last time, and keeps each player's previous rank (for the
 ▲ ▼ arrows) and their best rating and best rank ever.
 """
 import json
@@ -35,7 +41,26 @@ KIND_ALIASES = {"bat": "batting", "batter": "batting", "batters": "batting", "ba
                 "ar": "allrounder", "all": "allrounder", "allrounders": "allrounder", "all-rounder": "allrounder",
                 "allround": "allrounder"}
 KIND_LABELS = {"batting": "Batting", "bowling": "Bowling", "allrounder": "All-rounder"}
+SCOPES = ("overall", "tournament")
+SCOPE_ALIASES = {"overall": "overall", "global": "overall", "career": "overall", "every": "overall",
+                 "o": "overall", "tournament": "tournament", "tournaments": "tournament", "tour": "tournament",
+                 "tours": "tournament", "tn": "tournament", "t": "tournament"}
+SCOPE_LABELS = {"overall": "Overall", "tournament": "Tournament"}
+SCOPE_TEXT = {"overall": "every match (friendlies and tournaments)",
+              "tournament": "every tournament match, all tournaments combined"}
 SIGNATURE_KEY = "rankings.signature"
+
+
+def stored_kind(kind: str, scope: str = "tournament") -> str:
+    """The `kind` value in player_rankings: tournament rows keep the plain name, overall rows get a prefix."""
+    return kind if scope == "tournament" else f"overall:{kind}"
+
+
+def split_kind(stored: str) -> tuple[str, str]:
+    """(scope, kind) from a stored kind."""
+    if stored.startswith("overall:"):
+        return "overall", stored.split(":", 1)[1]
+    return "tournament", stored
 
 
 def settings() -> dict:
@@ -54,7 +79,7 @@ def stage_weight(stage: str | None) -> float:
 
 
 def averages(rows: list[dict]) -> tuple[float, float]:
-    """(average strike rate, average economy) over every tournament match line."""
+    """(average strike rate, average economy) over every match line given."""
     runs = sum(r.get("runs") or 0 for r in rows)
     balls = sum(r.get("balls") or 0 for r in rows)
     conceded = sum(r.get("runs_conceded") or 0 for r in rows)
@@ -115,7 +140,7 @@ def scale(x: float, typical: float) -> int:
 
 
 def compute(rows: list[dict], now_ts: int | None = None) -> dict[str, list[dict]]:
-    """rows: player_match_stats lines of tournament matches with `stage` and `ts` (match end time).
+    """rows: player_match_stats lines with `stage` (tournament fixtures only) and `ts` (match end time).
 
     Returns {kind: [{userid, name, rating, matches, last_match_at}] sorted best first}."""
     now_ts = now_ts or int(time.time())
@@ -176,29 +201,45 @@ def compute(rows: list[dict], now_ts: int | None = None) -> dict[str, list[dict]
     return out
 
 
+def is_tournament_line(r: dict) -> bool:
+    return bool(r.get("tournament_id"))
+
+
 async def load_rows(db) -> list[dict]:
+    """Every recorded match line, with the tournament (if any), the knockout stage and the match end time."""
     return await db.fetch(
-        "SELECT p.*, COALESCE(m.ended_at, p.created_at) AS ts, f.stage AS stage "
+        "SELECT p.*, m.tournament_id AS tournament_id, COALESCE(m.ended_at, p.created_at) AS ts, f.stage AS stage "
         "FROM player_match_stats p JOIN matches m ON m.match_id = p.match_id "
-        "LEFT JOIN tournament_fixtures f ON f.match_id = p.match_id "
-        "WHERE m.tournament_id IS NOT NULL AND m.tournament_id != ''")
+        "LEFT JOIN tournament_fixtures f ON f.match_id = p.match_id")
 
 
 async def signature(db) -> str:
     row = await db.fetchone(
         "SELECT COUNT(*) AS n, COALESCE(MAX(p.created_at), 0) AS last, COALESCE(SUM(p.runs), 0) AS runs, "
-        "COALESCE(SUM(p.wickets), 0) AS wkts FROM player_match_stats p JOIN matches m ON m.match_id = p.match_id "
-        "WHERE m.tournament_id IS NOT NULL AND m.tournament_id != ''")
-    return json.dumps([row["n"], row["last"], row["runs"], row["wkts"], sorted(settings().items())], default=str)
+        "COALESCE(SUM(p.wickets), 0) AS wkts, "
+        "SUM(CASE WHEN m.tournament_id IS NOT NULL AND m.tournament_id != '' THEN 1 ELSE 0 END) AS tn "
+        "FROM player_match_stats p JOIN matches m ON m.match_id = p.match_id")
+    return json.dumps([2, row["n"], row["last"], row["runs"], row["wkts"], row["tn"], sorted(settings().items())],
+                      default=str)
+
+
+def compute_all(rows: list[dict], now_ts: int | None = None) -> dict[str, list[dict]]:
+    """{stored kind: ranked rows} for both scopes."""
+    out = {}
+    for scope in SCOPES:
+        lines = rows if scope == "overall" else [r for r in rows if is_tournament_line(r)]
+        for kind, ranked in compute(lines, now_ts).items():
+            out[stored_kind(kind, scope)] = ranked
+    return out
 
 
 async def refresh(db, force: bool = False) -> bool:
-    """Rebuild player_rankings if tournament matches changed. Returns True if it was rebuilt."""
+    """Rebuild player_rankings if any recorded match changed. Returns True if it was rebuilt."""
     sig = await signature(db)
     old = await db.fetchone("SELECT value FROM bot_settings WHERE key = ?", [SIGNATURE_KEY])
     if not force and old is not None and old["value"] == sig:
         return False
-    table = compute(await load_rows(db))
+    table = compute_all(await load_rows(db))
     previous = {(str(r["userid"]), r["kind"]): r for r in await db.fetch("SELECT * FROM player_rankings")}
     ts = int(time.time())
     statements = [("DELETE FROM player_rankings", [])]
@@ -229,19 +270,31 @@ async def refresh_safe(db):
         logger.exception("could not rebuild the player rankings")
 
 
-async def table(db, kind: str, limit: int = 100, offset: int = 0) -> list[dict]:
+async def table(db, kind: str, limit: int = 100, offset: int = 0, scope: str = "tournament") -> list[dict]:
     return await db.fetch("SELECT * FROM player_rankings WHERE kind = ? ORDER BY rank, name LIMIT ? OFFSET ?",
-                          [kind, limit, offset])
+                          [stored_kind(kind, scope), limit, offset])
 
 
-async def for_player(db, user_id) -> dict[str, dict]:
+async def for_player(db, user_id, scope: str = "tournament") -> dict[str, dict]:
+    """{kind: row} of one player's rankings in one scope."""
     rows = await db.fetch("SELECT * FROM player_rankings WHERE userid = ?", [str(user_id)])
-    return {r["kind"]: r for r in rows}
+    out = {}
+    for r in rows:
+        s, kind = split_kind(r["kind"])
+        if s == scope:
+            out[kind] = r
+    return out
 
 
-async def counts(db) -> dict[str, int]:
+async def counts(db, scope: str = "tournament") -> dict[str, int]:
+    """{kind: how many players are ranked} in one scope."""
     rows = await db.fetch("SELECT kind, COUNT(*) AS n FROM player_rankings GROUP BY kind")
-    return {r["kind"]: r["n"] for r in rows}
+    out = {}
+    for r in rows:
+        s, kind = split_kind(r["kind"])
+        if s == scope:
+            out[kind] = r["n"]
+    return out
 
 
 def movement(r: dict) -> str:

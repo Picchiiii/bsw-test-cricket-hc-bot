@@ -5,7 +5,8 @@ tactical form: the **Test match**. Two teams of up to 11 play four innings over 
 declarations, the follow-on, nightly stumps and a full scorecard. Every ball is a blind duel played in
 the bot's DMs: the batter and the bowler each pick a number from 0 to 6 at the same time.
 
-The default prefix is **`+`** (it can be changed in `config.toml`). `+help` opens the in-Discord guide.
+The prefix is **`+`** and it works in every server. A server admin can add the server's own prefix as
+well, for example `+prefix !`; then both `+help` and `!help` work there. `+help` opens the in-Discord guide.
 
 ---
 
@@ -15,7 +16,7 @@ The default prefix is **`+`** (it can be changed in `config.toml`). `+help` open
 2. Friends join with `+join` or the **Join Match** button. Players alternate between the teams automatically.
    The first player in each team is its **captain**.
 3. Host sets the format: `+so 20` (overs per day, 10–90) and `+sd 3` (days, 1–5).
-4. Host: `+toss`. A captain calls **Heads/Tails**; the winner picks **Bat** or **Bowl**.
+4. Host or a captain: `+toss`. A captain calls **Heads/Tails**; the winner picks **Bat** or **Bowl**.
 5. Host: `+start`. Captains choose their opening batter and bowler from dropdowns.
 6. **Open your DMs from server members** — every ball is played there.
 
@@ -49,7 +50,8 @@ Only numbers **0–6 typed in DMs** count; anything else is ignored, and numbers
 * **Nobody bowls two overs in a row.** The bowling captain picks the next over's bowler while the
   current over is being bowled.
 * **Choosing who goes next — `+np @player`.** The batting captain can pick the next batter, and the
-  bowling captain the bowler for the next over, at any time. When a batter is out and nobody was picked,
+  bowling captain the bowler for the next over, at any time. `+np` on its own opens the menu for your
+  side, so you can pick from the list. When a batter is out and nobody was picked,
   the batting captain gets a menu for **20 seconds** (`next_player_timeout`); after that the **next player
   in the team list** goes in. A batter who retired for being AFK can be sent back with `+np`.
 * If the bowling captain doesn't pick in time, the next bowler in rotation bowls, so the game never stalls.
@@ -57,7 +59,9 @@ Only numbers **0–6 typed in DMs** count; anything else is ignored, and numbers
   current batter & bowler, this over, timeline, fall of wickets, overs left today. When the score
   changes it is **re-sent at the bottom of the chat** (the old one is deleted) at most every **20 seconds**
   (`scoreboard_resend_seconds`), so it never scrolls away. It has a **Match page** button that opens the
-  match on the website.
+  match on the website, and **Bat** and **Bowl** buttons: they show the last 6 inputs of the batter (or
+  bowler) in now, ball by ball: what they picked, what the other player picked and what happened, with
+  the wicket ball marked. Only the person who pressed sees the list.
 
 ---
 
@@ -89,7 +93,7 @@ ourselves**. No answer in 2 minutes = not enforced.
 `overs per day` sets how many overs are bowled each day. When they're done it's **Stumps**: the match
 is saved and play stops. The host, a captain or the bot owner presses **Start next day** (or types
 `+resume`) whenever everyone is back — later that day or next week. **Both captains must then press Confirm**
-within **2 minutes** (`resume_confirm_seconds`); whoever asked counts as confirmed, and CPU captains confirm
+within **2 minutes** (`resume_confirm_seconds`); whoever asked counts as confirmed, and bot captains confirm
 by themselves. If someone doesn't confirm in time the request expires and `+resume` must be run again. A captain can
 also press **Decline** to keep the match paused. The bot owner can skip the confirmation with `+resume force`.
 When the last day ends, the match is a **draw**.
@@ -139,6 +143,9 @@ scorecard (Discord, image and website) and in the match sheet.
 | Reps per team | no limit | `+settings max_reps_per_team <n>` |
 
 * Runs past the cap don't count: a rep on 28 who hits a six gets **2** (28 → 30) and walks off.
+* **A rep's runs count for the team only.** They are on the scorecard and in the team's total, but not in
+  the rep's own career stats, coins, leaderboards or rankings (nor are their balls, outs, fifties or
+  ducks as a rep). A rep's bowling, if reps may bowl, still counts.
 * The ball that takes a rep to the cap counts normally; the next batter comes in straight away.
 * *Retired not out* uses up a batting place without a wicket, so a side can still run out of batters.
 * If the winning runs take a rep to the cap, the match simply ends.
@@ -148,8 +155,9 @@ scorecard (Discord, image and website) and in the match sheet.
 ## 5b. Substitutes
 
 When a player can't carry on, **that team's captain** (or the bot owner) can bring in a substitute.
-The bot asks **"Yes / No"** first; only the person who typed the command can answer, and nothing changes
-until they press **Yes** (60 seconds, `sub_confirm_seconds`).
+The player coming in is asked first: they press **Accept** or **Decline**, and nothing changes until they
+accept (60 seconds, `sub_confirm_seconds`). Only they can answer. The captain who asked can press
+**Cancel**. Bot players don't need to accept.
 
 ```
 +sub <player out> <player in>          e.g.  +sub @Sam @Alex      (or by name: +sub Sam Alex)
@@ -185,26 +193,27 @@ takes over at once (a ball in progress is replayed):
 * Limit: `+settings max_subs_per_team <n>` (0 = no limit).
 * Scorecards show the substitute as **(sub)** and list the substitutions under the innings.
 
-## 5c. CPU players (friendly matches)
+## 5c. Bot players (friendly matches)
 
-Short of players? The host can add computer players in the lobby:
+Short of players? The host can add bot players in the lobby. They are named **Bot 1**, **Bot 2** and so on:
 
 ```
-+cpu add            one CPU, to the smaller team
-+cpu add B 3        three CPUs to Team B
-+cpu remove Robo 🤖 / +cpu remove all
++ab                 one bot, to the smaller team        (+addbot)
++ab B 3             three bots to Team B
++rb Bot 2           take Bot 2 out (+rb 2 also works)   (+removebot)
++rb all             take every bot out
 ```
 
-CPUs play their own numbers (they never bowl no-balls), and a CPU captain picks batters and bowlers,
-calls the toss and decides the follow-on instantly. A human always takes over the captaincy from a CPU
-on the same team. CPUs can't play in tournament matches. **A match with a CPU in it records no stats
+The older `+cpu add` / `+cpu remove` still work. Bots play their own numbers (they never bowl no-balls), and a bot captain picks batters and bowlers,
+calls the toss and decides the follow-on instantly. A human always takes over the captaincy from a bot
+on the same team. Bots can't play in tournament matches. **A match with a bot in it records no stats
 and pays no coins** (so they can't be used to farm). The bot owner can change that with
 `cpu_matches_count = true` in `config.toml`, in which case only the human players are recorded.
 
 ## 5d. The match sheet (JSON)
 
 When a match finishes, the bot posts **`match_<id>.json`** right after the result card. It holds everything
-public about the match: teams and squads (captains, reps, substitutes, CPUs), rules, toss, every innings
+public about the match: teams and squads (captains, reps, substitutes, bots), rules, toss, every innings
 (batting, bowling, fall of wickets, extras), substitutions, totals for every player, the result, the Player
 of the Match and the commentary. It has no private Discord data. `+matchsheet` (in the channel) or
 `+matchsheet <match id>` (anywhere) downloads it again; during a match it gives a live snapshot. The
@@ -220,9 +229,9 @@ format is described in `docs/MATCH_SHEET.md`.
 | `+create` / `+c` | Create a lobby in this channel | anyone |
 | `+join` / `+j` | Join (`+join rep` joins as a representative, shown (R)) | anyone |
 | `+join sub A\|B` | Wait on a team's bench as an available substitute (optional, friendlies) | anyone |
-| `+sub <out> <in> [rep]` | Bring a player in for someone — lobby or mid-match, after a Yes/No check (§5b) | that team's captain or the bot owner |
+| `+sub <out> <in> [rep]` | Ask a player to come in for someone — lobby or mid-match; they press Accept (§5b) | that team's captain or the bot owner |
 | `+setrep [player] [on\|off]` | Show the rep rules, or mark/unmark a rep in the lobby | host |
-| `+cpu add [A\|B] [n]` / `+cpu remove <name\|all>` | CPU players (friendlies, lobby) | host |
+| `+ab [A\|B] [n]` / `+rb <Bot n\|all>` | Add / remove bot players Bot 1, Bot 2 … (friendlies, lobby) | host |
 | `+leave` / `+l` | Leave before the start (host and captains must hand over first) | player |
 | `+players` / `+pl` | Lobby card and teams; **during a match**: scores, situation, squads, every setting and the match link | anyone |
 | `+so <10-90>` | Overs per day | host |
@@ -233,7 +242,7 @@ format is described in `docs/MATCH_SHEET.md`.
 | `+kick @user` | Remove a player | host, or a captain for their own team |
 | `+ll` / `+ul` | Lock / unlock the lobby (or the **Lock** button on the lobby card) | host |
 | `+ch @user` | Hand over host | host |
-| `+settings` | View advanced settings; `+settings <name> <value>` to change | host (before start) |
+| `+settings` | View advanced settings, each with a grey command you can tap or click to copy; `+settings <name> <value>` to change | host (before start) |
 | `+yeet` / `+abandon` | Delete the lobby, or abandon a match (nothing is recorded) | host |
 
 Advanced settings: `innings_overs`, `follow_on_pct`, `min_declare_overs`, `ball_timeout`,
@@ -243,10 +252,10 @@ Advanced settings: `innings_overs`, `follow_on_pct`, `min_declare_overs`, `ball_
 ### During the match
 | Command | What it does | Who |
 |---|---|---|
-| `+toss` / `+t` | Start the toss (or the **Toss** button) | host |
+| `+toss` / `+t` | Start the toss (or the **Toss** button) | host or either captain |
 | `+start` / `+s` | Start the match (or the **Start** button) | host |
 | `+declare` / `+dec` | Declare the innings | batting captain |
-| `+np @player` | Choose the next batter (batting side) or next over's bowler (bowling side) | that side's captain or the bot owner |
+| `+np [@player]` | Choose the next batter (batting side) or next over's bowler (bowling side); no player = the menu | that side's captain or the bot owner |
 | `+pause` / `+hold` | Pause after the current ball | host, captains, tournament organisers, bot owner |
 | `+resume` / `+nd` | Start the next day after stumps, or resume a pause — both captains confirm | host, captains, bot owner |
 | `+mstats [@player]` / `+ms` | Their batting & bowling in this match (and tournament totals in a tournament match) | anyone |
@@ -268,11 +277,12 @@ Advanced settings: `innings_overs`, `follow_on_pct`, `min_declare_overs`, `ball_
 |---|---|
 | `+profile [@user]` / `+me` | Profile card: matches, wins, runs, wickets, highest, hat-tricks, ducks, average, coins |
 | `+userstats [@user] [scope] [image]` / `+stats` | Detailed batting, bowling and results. Buttons switch between **Overall**, **Friendly**, **Tournament**, **Per tournament** and **Past matches** (scope words: `overall`, `friendly`, `tournament`, `tours`, `matches`). Add `image`, or press **🖼️ Image**, for a picture card |
-| `+rankings [batting\|bowling\|allrounder]` / `+icc` | Player rankings from tournament matches, as a picture and a list (see "Rankings" below) |
+| `+rankings [batting\|bowling\|allrounder] [overall\|tournament]` / `+icc` | Player rankings, overall or tournament, as a picture and a list (see "Rankings" below) |
 | `+myrank [@user]` | Your three rankings, rating, movement and best ever |
 | `+compare @a [@b] [overall\|friendly\|tournament]` / `+cmp` | Two players side by side; the better figure of each row is marked |
 | `+matchlog [@user]` / `+ml` | Recent matches |
-| `+lb <category> [server]` | Leaderboards: runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm |
+| `+analysis [@player] [bat\|bowl] [match]` / `+an` | Input analysis (§6a) |
+| `+lb <category> [tournament] [server]` | Leaderboards: runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm. Overall by default; `tournament` = every tournament match, all tournaments combined |
 | `+setdesc <text>` | Profile description |
 | `+exportprofile` | Download your profile (HandCricket JSON format) |
 
@@ -287,23 +297,55 @@ Advanced settings: `innings_overs`, `follow_on_pct`, `min_declare_overs`, `ball_
 | `+buy <item>` / `+inventory` / `+equip <item>` / `+unequip title\|color` | Manage cosmetics |
 
 ### Other
-`+help` (menu), `+rules`, `+ping`. Every command, with aliases and who may use it: `docs/COMMANDS.md`.
+`+help` (menu), `+rules`, `+ping`, `+prefix` (server admins: `+prefix <new>` / `+prefix reset`).
+Every command, with aliases and who may use it: `docs/COMMANDS.md`.
+
+## 6a. Input analysis (`+analysis`)
+
+`+analysis` (or `+an`) looks at the numbers a player picks and what an opponent could learn from them.
+
+```
++an                 you: batting and bowling, as two pages
++an @Sam bowl       Sam's bowling only
++an match           only the match in this channel
+```
+
+It shows:
+* how often each number is picked, with the runs and outs (or wickets) on each;
+* runs, strike rate and average (or runs conceded, wickets and economy);
+* the **favourite number**, how often the same number is picked twice in a row (random play: about 1 in 7),
+  and patterns like "after a 6 you go 4 most of the time";
+* a **style** (attacking, careful or balanced) and a **variety** score (100 = every number used equally);
+* **tips**, once there are at least 12 inputs (`analysis_min_balls`).
+
+It uses the player's last 50 finished matches (`analysis_matches`) plus the match in play here. Picks are
+saved at the end of each match from version 2.3.0 on, including friendlies against bots.
 
 ---
 
 ### Rankings
 
-The rankings work like the ICC's, but use **tournament matches only** (friendlies never count).
+The rankings work like the ICC's. There are two tables, each with batting, bowling and all-rounder rankings:
 
-* **Match points.** Each tournament match gives you batting points and bowling points.
+* **Overall** (`+rankings`, `+rankings bowl`): **every match** you have played, friendlies and tournaments.
+* **Tournament** (`+rankings tournament`, `+rankings bowl t`): **every tournament match in history**, all
+  tournaments combined. Friendlies never count here.
+
+The leaderboards have the same two views: `+lb runs` (overall) and `+lb runs tournament`. `+myrank` shows
+your place in both tables. The website has an **Overall / Tournaments** switch on both pages.
+
+How a rating is worked out (the same in both tables):
+
+* **Match points.** Each match gives you batting points and bowling points.
   * Batting points come from your runs, scaled by your strike rate compared with everyone's average (×0.7 to ×1.4). A fifty adds 10, a hundred adds 25, and not out adds 10%.
   * Bowling points: 20 per wicket, plus half the runs you saved compared with the average economy. A five-for adds 15, a hat-trick 20, and each maiden 2.
 * **Big games count more.** A knockout match counts ×1.15, a semi-final ×1.25 and a final ×1.4. A win adds 5%.
 * **Recent form counts most.** Each older match counts a little less than the one after it, and a match counts half once it is about six months old.
 * **Experience.** You get your full rating after about 8 matches, so one great game can't put you top.
 * **Scale.** About 500 is an average player. 1000 can never quite be reached. The all-rounder rating is batting × bowling ÷ 1000.
-* **Who is ranked.** You need **2** tournament matches to be ranked, and you drop out after a year without one.
-* **Movement.** ▲ / ▼ show your move since the last tournament match, and "best" is your highest rating and rank ever.
+* **Who is ranked.** You need **2** matches in a table to be ranked in it (2 tournament matches for the tournament
+  table), and you drop out after a year without one.
+* **Movement.** ▲ / ▼ show your move since the last update, and "best" is your highest rating and rank ever.
 
 `+rankings how` shows this in Discord. The bot owner can change every number in `config.toml` → `[rankings]`.
 

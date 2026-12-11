@@ -604,6 +604,11 @@ class Game:
         view = MatchLinksView(self.mi, label="Match page")
         return view if view.children else None
 
+    def live_view(self):
+        """Bat / Bowl buttons (last 6 inputs of the players in) and the match page link, under the live scoreboard."""
+        from core.backend.views.utilites_view import LiveScoreView
+        return LiveScoreView(self.mi)
+
     def scoreboard_signature(self):
         mi = self.mi
         return (mi.innings, mi.score, mi.wickets, mi.overs, mi.balls_this_over)
@@ -627,7 +632,7 @@ class Game:
             except discord.HTTPException:
                 pass
         old = mi.scorecard_message
-        mi.scorecard_message = await self.send(embed=embed, view=self.links_view())
+        mi.scorecard_message = await self.send(embed=embed, view=self.live_view())
         mi.scoreboard_sig = sig
         mi.scoreboard_sent_at = now
         if old is not None and mi.scorecard_message is not None and old is not mi.scorecard_message:
@@ -2124,8 +2129,8 @@ class Game:
         mgr = getattr(self.bot, "tournaments", None)
         if mgr is not None and getattr(mi, "tournament", None):
             await mgr.on_match_finished(mi)        # fixture result, table, bracket (never raises)
-            from core.tournament import rankings
-            await rankings.refresh_safe(self.bot.db)   # ICC-style player rankings (tournament matches only)
+        from core.tournament import rankings
+        await rankings.refresh_safe(self.bot.db)   # ICC-style rankings: overall and tournament (never raises)
         from core.backend.views.utilites_view import MatchLinksView
         view = MatchLinksView(mi)
         embed = self.generate_result_embed(rewards)

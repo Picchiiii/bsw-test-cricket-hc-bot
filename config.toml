@@ -3,7 +3,11 @@
 #  Secrets (bot token, Turso credentials) live in .env, never here.
 # ─────────────────────────────────────────────────────────────
 
+# The global prefix: it works in every server. Server admins can add their own prefix with `+prefix`
+# (the global one keeps working there too, and so does mentioning the bot).
 prefix = "+"
+# Longest custom prefix a server can set
+max_prefix_length = 5
 # Brand name shown in embeds / footers
 bot_name = "BSW Test Cricket"
 # Public URL of the Vercel website (leave "" to hide website links in embeds)
@@ -96,8 +100,14 @@ next_player_timeout = 20
 resume_confirm_seconds = 120
 
 # ── Substitutes ──
-# Seconds the captain has to confirm a `+sub` with the Yes / No buttons.
+# Seconds the incoming player has to Accept or Decline a `+sub` request.
 sub_confirm_seconds = 60
+
+# ── Analysis (+analysis) ──
+# How many of a player's most recent finished matches `+analysis` looks at
+analysis_matches = 50
+# Fewest deliveries before `+analysis` gives tips (fewer = numbers only)
+analysis_min_balls = 12
 
 [economy]
 currency_name = "BSW Coins"
@@ -195,3 +205,12 @@ full_rating_matches = 8
 knockout_weight = 1.15
 semi_weight = 1.25
 final_weight = 1.4
+
+# ─────────────────────────────────────────────────────────────
+#  Database (Turso)
+# ─────────────────────────────────────────────────────────────
+[database]
+# Turso closes idle connections. A request on a closed connection is retried this many times.
+retries = 2
+# Close our idle connections after this many seconds, before Turso does
+keepalive_seconds = 5

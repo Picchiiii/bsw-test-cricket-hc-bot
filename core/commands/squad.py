@@ -1,7 +1,8 @@
 """Squad commands: substitutes (`sub`), representatives (`setrep`) and CPU players (`cpu`).
 
 Substitutes
-    `sub <out> <in> [rep]` — the captain of <out>'s team (or the bot owner). A Yes / No prompt confirms it.
+    `sub <out> <in> [rep]` — the captain of <out>'s team (or the bot owner). The incoming player must press
+    Accept (or Decline); the captain can Cancel.
     <in> must be in that team's **squad**: in a tournament match the team's registered roster; in a friendly
     anyone who isn't in the match. Players from the opposing team (XI, bench, roster) can never come in.
     Works in the lobby and (unless switched off) during the match: the substitute takes over the
@@ -11,8 +12,9 @@ Representatives
     `join rep` joins as a rep (R). The host can also mark/unmark someone in the lobby with `setrep`.
     Reps bat with a run cap (`settings rep_run_cap`) and can't bowl unless `settings rep_can_bowl 1`.
 
-CPU players
-    `cpu add [A|B] [count]`, `cpu remove <name|all>`, `cpu list` — host, friendly lobbies only.
+CPU (bot) players
+    `addbot` / `ab [A|B] [count]` adds Bot 1, Bot 2 …; `removebot` / `rb <Bot n|n|all>` removes them.
+    `cpu add|remove` still works. Host only, friendly lobbies only.
 """
 import logging
 
@@ -71,7 +73,7 @@ def squad(bot: commands.Bot):
 
     # ─────────────────────────────────────────────────────────── substitutes
     @bot.command(name="sub", aliases=["substitute", "subs"],
-                 help="Captain/owner: bring a squad player in for someone (Yes/No confirm). sub <out> <in> [rep]")
+                 help="Captain/owner: bring a squad player in for someone (they must Accept). sub <out> <in> [rep]")
     @commands.guild_only()
     async def substitute(ctx: commands.Context, out_text=None, in_text=None, *flags):
         mi = get_match(ctx)
@@ -90,14 +92,17 @@ def squad(bot: commands.Bot):
             return
         side = mi.side_of(out)
         when = "in the lobby" if not mi.game_started else f"(innings {mi.innings}, over {mi.overs}.{mi.balls_this_over})"
-        view = SubConfirmView(ctx.author.id)
-        view.message = await ctx.send(embed=theme.embed("🔁 Confirm substitution", (
-            f"**{sub.name}**{' (R)' if as_rep else ''} comes **in** for **{out.name}** in **{mi.team_name(side)}** "
-            f"{when}.\n**{out.name}** can't come back into this match.\n\n{ctx.author.mention}, is that right?"),
-            theme.GOLD, footer=f"Cancels itself after {int(view.timeout)}s"), view=view)
-        await view.wait()
-        if not view.value:
-            return
+        if not is_cpu(sub):
+            # the player coming in must agree; the captain who asked can still cancel
+            view = SubAcceptView(sub, ctx.author)
+            view.message = await ctx.send(content=sub.mention, embed=theme.embed("🔁 Substitution request", (
+                f"{ctx.author.mention} wants **{sub.name}**{' (R)' if as_rep else ''} to come **in** for "
+                f"**{out.name}** in **{mi.team_name(side)}** {when}.\n**{out.name}** can't come back into this match."
+                f"\n\n{sub.mention}, do you accept to be the substitute?"),
+                theme.GOLD, footer=f"Cancels itself after {int(view.timeout)}s"), view=view)
+            await view.wait()
+            if not view.value:
+                return
         # things may have changed while the prompt was open: check again
         problem = await sub_problem(ctx, mi, out, sub)
         if problem:
@@ -227,7 +232,8 @@ def squad(bot: commands.Bot):
             squad_txt = (f"anyone who isn't already in this match (players can also wait on the bench with "
                          f"`{p}join sub A|B` so captains can see who's available)")
         e = theme.embed("🔁 Substitutes", (
-            f"`{p}sub <player out> <player in>` — add `rep` to bring them in as a rep (R). You confirm with **Yes / No**.\n"
+            f"`{p}sub <player out> <player in>` — add `rep` to bring them in as a rep (R). The player coming in "
+            "must press **Accept** (or **Decline**); you can **Cancel**.\n"
             f"Who: that team's captain (or the bot owner). Players from the other team can never come in.\n"
             f"Who can come in: {squad_txt}.\n"
             "When play resumes (next day or after a pause) the bot shows both squads first, so you can replace "
@@ -287,7 +293,7 @@ def squad(bot: commands.Bot):
 
     # ─────────────────────────────────────────────────────────── CPU players
     @bot.command(name="cpu", aliases=["cpus", "ai"],
-                 help="Host: add or remove CPU players in a friendly lobby. cpu add [A|B] [count] • cpu remove <name|all>")
+                 help="Host: add or remove bot players (same as ab / rb). cpu add [A|B] [count] • cpu remove <name|all>")
     @commands.guild_only()
     async def cpu(ctx: commands.Context, *args):
         mi = get_match(ctx)
@@ -298,29 +304,41 @@ def squad(bot: commands.Bot):
             if action in ("remove", "rm", "kick", "-", "del", "delete"):
                 return await cpu_remove(ctx, *args[1:])
         names = ", ".join(p.name for p in mi.players if is_cpu(p)) if mi else ""
-        await ctx.send(embed=theme.embed("🤖 CPU players", (
-            f"`{P}cpu add [A|B] [count]` — add computer players to a friendly lobby (host)\n"
-            f"`{P}cpu remove <name|all>` — take them out again\n"
-            "CPUs pick their own numbers, never bowl no-balls and make captain decisions instantly. "
-            + ("Matches with a CPU don't count for stats or coins." if not config.game.get("cpu_matches_count")
+        await ctx.send(embed=theme.embed("🤖 Bot players", (
+            f"`{P}ab [A|B] [count]` (`{P}addbot`) — add bot players (Bot 1, Bot 2 …) to a friendly lobby (host)\n"
+            f"`{P}rb <Bot n|all>` (`{P}removebot`) — take them out again\n"
+            "Bots pick their own numbers, never bowl no-balls and make captain decisions instantly. "
+            + ("Matches with a bot don't count for stats or coins." if not config.game.get("cpu_matches_count")
                else "Only the human players get stats and coins.")
             + (f"\nIn this lobby: **{names}**" if names else "")), theme.BLUE))
+
+    @bot.command(name="addbot", aliases=["ab"],
+                 help="Host: add bot players (Bot 1, Bot 2 …) to a friendly lobby. ab [A|B] [count]")
+    @commands.guild_only()
+    async def add_bot(ctx: commands.Context, *args):
+        await cpu_add(ctx, *args)
+
+    @bot.command(name="removebot", aliases=["rb"],
+                 help="Host: take bot players out of a friendly lobby. rb <Bot n|n|all>")
+    @commands.guild_only()
+    async def remove_bot(ctx: commands.Context, *args):
+        await cpu_remove(ctx, *args)
 
     async def cpu_guard(ctx, mi) -> bool:
         if not mi:
             await ctx.send(f"No active match in this channel. Create one with `{P}create`.")
             return False
         if not config.game.get("cpu_enabled", True):
-            await ctx.send("CPU players are switched off on this bot.")
+            await ctx.send("Bot players are switched off on this bot.")
             return False
         if ctx.author != mi.host:
-            await ctx.send("Only the host can add or remove CPU players.")
+            await ctx.send("Only the host can add or remove bot players.")
             return False
         if mi.game_started:
-            await ctx.send("CPU players can only be changed in the lobby.")
+            await ctx.send("Bot players can only be changed in the lobby.")
             return False
         if getattr(mi, "tournament", None):
-            await ctx.send("CPU players can't take part in tournament matches.")
+            await ctx.send("Bot players can't take part in tournament matches.")
             return False
         return True
 
@@ -368,7 +386,7 @@ def squad(bot: commands.Bot):
             return
         cpus = [p for p in mi.players if is_cpu(p)]
         if not cpus:
-            await ctx.send("There are no CPU players in this lobby.")
+            await ctx.send("There are no bot players in this lobby.")
             return
         want = " ".join(args).strip()
         if not want or _norm(want) == "all":
@@ -377,7 +395,7 @@ def squad(bot: commands.Bot):
             target = await resolve_person(mi, ctx.guild, want)
             gone = [target] if target is not None and is_cpu(target) else []
         if not gone:
-            await ctx.send("No CPU player by that name. Use `cpu remove all` to remove every CPU.")
+            await ctx.send(f"No bot player by that name. Use `{P}rb all` to remove every bot.")
             return
         for b in gone:
             mi.players.remove(b)
@@ -387,43 +405,57 @@ def squad(bot: commands.Bot):
         await ctx.send(f"🤖 Removed {', '.join(f'**{b.name}**' for b in gone)}.")
 
 
-class SubConfirmView(discord.ui.View):
-    """Yes / No confirmation for a substitution (only the person who asked can answer)."""
+class SubAcceptView(discord.ui.View):
+    """The incoming player Accepts or Declines a substitution; the captain who asked can Cancel it."""
 
-    def __init__(self, user_id: int):
+    def __init__(self, sub, requester):
         super().__init__(timeout=float(config.game.get("sub_confirm_seconds", 60) or 60))
-        self.user_id = user_id
+        self.sub = sub
+        self.requester = requester
         self.value = None
         self.message = None
 
-    async def answer(self, interaction, value: bool):
-        if interaction.user.id != self.user_id:
-            await interaction.response.send_message("Only the captain who asked can confirm this substitution.",
-                                                    ephemeral=True)
-            return
-        if self.value is not None:
-            await interaction.response.send_message("Already answered.", ephemeral=True)
+    async def finish(self, interaction, value: bool, text: str):
+        if self.value is not None or self.is_finished():
+            await interaction.response.send_message("This request has already been answered.", ephemeral=True)
             return
         self.value = value
         self.stop()
         await interaction.response.defer()
         if self.message is not None:
             try:
-                await self.message.edit(content="✅ Confirmed." if value else "✖️ Substitution cancelled.", view=None)
+                await self.message.edit(content=text, view=None)
             except Exception:
                 pass
 
-    @discord.ui.button(label="Yes", emoji="✅", style=discord.ButtonStyle.green)
-    async def yes(self, interaction: discord.Interaction, button: discord.ui.Button):
+    async def answer(self, interaction, value: bool):
+        if interaction.user.id != self.sub.id:
+            await interaction.response.send_message(f"Only **{self.sub.name}** can answer this request.",
+                                                    ephemeral=True)
+            return
+        await self.finish(interaction, value, f"✅ **{self.sub.name}** accepted." if value
+                          else f"✖️ **{self.sub.name}** declined. The substitution was cancelled.")
+
+    @discord.ui.button(label="Accept", emoji="✅", style=discord.ButtonStyle.green)
+    async def accept(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.answer(interaction, True)
 
-    @discord.ui.button(label="No", emoji="✖️", style=discord.ButtonStyle.red)
-    async def no(self, interaction: discord.Interaction, button: discord.ui.Button):
+    @discord.ui.button(label="Decline", emoji="✖️", style=discord.ButtonStyle.red)
+    async def decline(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.answer(interaction, False)
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.grey)
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.requester.id:
+            await interaction.response.send_message("Only the captain who asked can cancel this request.",
+                                                    ephemeral=True)
+            return
+        await self.finish(interaction, False, "✖️ Substitution cancelled by the captain.")
 
     async def on_timeout(self):
         if self.value is None and self.message is not None:
             try:
-                await self.message.edit(content="⌛ No answer — the substitution was cancelled.", view=None)
+                await self.message.edit(content=f"⌛ **{self.sub.name}** didn't answer. The substitution was cancelled.",
+                                        view=None)
             except Exception:
                 pass

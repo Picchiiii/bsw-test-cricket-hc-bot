@@ -1,7 +1,8 @@
-"""ICC-style player rankings (tournament matches only): +rankings, +myrank and the owner's +rerank.
+"""ICC-style player rankings: +rankings, +myrank and the owner's +rerank.
 
-The ratings are worked out in core/tournament/rankings.py and kept in the `player_rankings` table, which the
-website reads too. They are rebuilt after every tournament match and when the bot starts.
+Two scopes: **overall** (every recorded match) and **tournament** (every tournament match, all tournaments
+combined). The ratings are worked out in core/tournament/rankings.py and kept in the `player_rankings` table,
+which the website reads too. They are rebuilt after every finished match and when the bot starts.
 """
 import asyncio
 import io
@@ -21,16 +22,17 @@ P = config.prefix
 PER_PAGE = 10
 
 
-def rankings_url(kind: str) -> str:
-    return f"{config.website_url}/#/rankings/{kind}" if config.website_url else ""
+def rankings_url(kind: str, scope: str = "overall") -> str:
+    return f"{config.website_url}/#/rankings/{kind}/{scope}" if config.website_url else ""
 
 
-def table_pages(kind: str, rows: list[dict], total: int) -> list[discord.Embed]:
-    label = rankings.KIND_LABELS[kind]
+def table_pages(kind: str, rows: list[dict], total: int, scope: str = "overall") -> list[discord.Embed]:
+    label = f"{rankings.SCOPE_LABELS[scope]} {rankings.KIND_LABELS[kind].lower()}"
+    other = "tournament" if scope == "overall" else "overall"
     if not rows:
         e = theme.embed(f"🏅 {label} rankings",
-                        f"Nobody is ranked yet. Players need **{config.rankings.get('min_matches', 2)}** tournament "
-                        f"matches to get a rating.", theme.GOLD)
+                        f"Nobody is ranked yet. Players need **{config.rankings.get('min_matches', 2)}** "
+                        f"{'tournament ' if scope == 'tournament' else ''}matches to get a rating.", theme.GOLD)
         return [e]
     pages = []
     for i in range(0, len(rows), PER_PAGE):
@@ -39,20 +41,21 @@ def table_pages(kind: str, rows: list[dict], total: int) -> list[discord.Embed]:
             medal = {1: "🥇", 2: "🥈", 3: "🥉"}.get(r["rank"], f"`{r['rank']:>2}`")
             lines.append(f"{medal} **{r['name']}** — **{r['rating']}** pts `{rankings.movement(r)}` "
                          f"• {r['matches']} M • best {r['best_rating']} (#{r['best_rank']})")
-        e = theme.embed(f"🏅 {label} rankings", "\n".join(lines), theme.GOLD,
-                        footer=f"{total} ranked • {P}rankings batting|bowling|allrounder • {P}myrank")
-        url = rankings_url(kind)
+        e = theme.embed(f"🏅 {label} rankings",
+                        f"-# From {rankings.SCOPE_TEXT[scope]}.\n" + "\n".join(lines), theme.GOLD,
+                        footer=f"{total} ranked • {P}rankings {kind} {other} • {P}myrank")
+        url = rankings_url(kind, scope)
         if url:
             e.url = url
         pages.append(e)
     return pages
 
 
-async def rankings_picture(kind: str, rows: list[dict], total: int):
+async def rankings_picture(kind: str, rows: list[dict], total: int, scope: str = "overall"):
     from core.ui.stats_image import render_rankings
     try:
-        png = await asyncio.to_thread(render_rankings, kind, rows[:20], total)
-        return discord.File(io.BytesIO(png), filename=f"rankings-{kind}.png")
+        png = await asyncio.to_thread(render_rankings, kind, rows[:20], total, scope)
+        return discord.File(io.BytesIO(png), filename=f"rankings-{scope}-{kind}.png")
     except Exception:
         logger.exception("could not draw the rankings picture")
         return None
@@ -62,11 +65,14 @@ def rankings_commands(bot: commands.Bot):
     db = bot.db
 
     @bot.command(name="rankings", aliases=["ranking", "ranks", "icc", "ratings"],
-                 help="ICC-style player rankings from tournament matches. rankings [batting|bowling|allrounder] [text]")
+                 help="ICC-style player rankings. rankings [batting|bowling|allrounder] [overall|tournament] [text]")
     async def rankings_cmd(ctx: commands.Context, *args):
-        kind, text_only = "batting", False
+        kind, scope, text_only = "batting", "overall", False
         for a in args:
             word = str(a).lower()
+            if word in rankings.SCOPE_ALIASES:
+                scope = rankings.SCOPE_ALIASES[word]
+                continue
             word = rankings.KIND_ALIASES.get(word, word)
             if word in rankings.KINDS:
                 kind = word
@@ -75,10 +81,10 @@ def rankings_commands(bot: commands.Bot):
             elif word in ("how", "help", "info", "explain"):
                 await ctx.send(embed=explain_embed())
                 return
-        rows = await rankings.table(db, kind, limit=100)
-        total = (await rankings.counts(db)).get(kind, 0)
-        pages = table_pages(kind, rows, total)
-        file = None if text_only or not rows else await rankings_picture(kind, rows, total)
+        rows = await rankings.table(db, kind, limit=100, scope=scope)
+        total = (await rankings.counts(db, scope)).get(kind, 0)
+        pages = table_pages(kind, rows, total, scope)
+        file = None if text_only or not rows else await rankings_picture(kind, rows, total, scope)
         if file is not None:
             pages[0].set_image(url=f"attachment://{file.filename}")
         kw = {"file": file} if file is not None else {}
@@ -89,7 +95,7 @@ def rankings_commands(bot: commands.Bot):
         view.message = await ctx.send(embed=pages[0], view=view, **kw)
 
     @bot.command(name="myrank", aliases=["myranking", "mr", "rating"],
-                 help="A player's batting, bowling and all-rounder rankings. myrank [@user]")
+                 help="A player's batting, bowling and all-rounder rankings, overall and in tournaments. myrank [@user]")
     async def myrank(ctx: commands.Context, *args):
         user = ctx.author
         if args:
@@ -98,25 +104,35 @@ def rankings_commands(bot: commands.Bot):
                 await ctx.send(f"I couldn't find that user. Usage: `{P}myrank [@user]`")
                 return
             user = found
-        mine = await rankings.for_player(db, user.id)
-        counts = await rankings.counts(db)
         e = discord.Embed(title=f"🏅 {user.name} — rankings", color=theme.GOLD)
         e.set_thumbnail(url=user.display_avatar.url)
-        for kind in rankings.KINDS:
-            r = mine.get(kind)
-            if r:
-                value = (f"**#{r['rank']}** of {counts.get(kind, 0)} • **{r['rating']}** pts `{rankings.movement(r)}`\n"
-                         f"Best: {r['best_rating']} pts, #{r['best_rank']} • {r['matches']} matches")
-            else:
-                value = "Not ranked"
-            e.add_field(name=rankings.KIND_LABELS[kind], value=value, inline=True)
-        if not mine:
-            played = await db.fetchone(
-                "SELECT COUNT(*) AS n FROM player_match_stats p JOIN matches m ON m.match_id = p.match_id "
-                "WHERE p.userid = ? AND m.tournament_id IS NOT NULL AND m.tournament_id != ''", [str(user.id)])
-            need = config.rankings.get("min_matches", 2)
-            e.description = (f"{played['n']} tournament match(es) so far — **{need}** are needed for a ranking."
-                             if played["n"] < need else "Not ranked right now (inactive, or no batting/bowling yet).")
+        need = config.rankings.get("min_matches", 2)
+        notes = []
+        for scope in rankings.SCOPES:
+            mine = await rankings.for_player(db, user.id, scope)
+            counts = await rankings.counts(db, scope)
+            for kind in rankings.KINDS:
+                r = mine.get(kind)
+                if r:
+                    value = (f"**#{r['rank']}** of {counts.get(kind, 0)} • **{r['rating']}** pts "
+                             f"`{rankings.movement(r)}`\nBest: {r['best_rating']} pts, #{r['best_rank']} • "
+                             f"{r['matches']} matches")
+                else:
+                    value = "Not ranked"
+                e.add_field(name=f"{rankings.SCOPE_LABELS[scope]} · {rankings.KIND_LABELS[kind]}", value=value,
+                            inline=True)
+            if not mine:
+                tour_only = " AND m.tournament_id IS NOT NULL AND m.tournament_id != ''" if scope == "tournament" else ""
+                played = await db.fetchone(
+                    "SELECT COUNT(*) AS n FROM player_match_stats p JOIN matches m ON m.match_id = p.match_id "
+                    f"WHERE p.userid = ?{tour_only}", [str(user.id)])
+                what = "tournament match(es)" if scope == "tournament" else "match(es)"
+                notes.append(f"**{rankings.SCOPE_LABELS[scope]}:** {played['n']} {what} so far — **{need}** are "
+                             f"needed for a ranking." if played["n"] < need else
+                             f"**{rankings.SCOPE_LABELS[scope]}:** not ranked right now (inactive, or no "
+                             f"batting/bowling yet).")
+        if notes:
+            e.description = "\n".join(notes)
         e.set_footer(text=theme.footer_text(f"{P}rankings • {P}rankings how"))
         url = theme.player_url(user.id)
         if url:
@@ -127,15 +143,20 @@ def rankings_commands(bot: commands.Bot):
     @commands.is_owner()
     async def rerank(ctx: commands.Context, *args):
         await rankings.refresh(db, force=True)
-        counts = await rankings.counts(db)
-        await ctx.send("🏅 Rankings rebuilt: " + ", ".join(f"{counts.get(k, 0)} {rankings.KIND_LABELS[k].lower()}"
-                                                          for k in rankings.KINDS) + ".")
+        parts = []
+        for scope in rankings.SCOPES:
+            counts = await rankings.counts(db, scope)
+            parts.append(f"{rankings.SCOPE_LABELS[scope].lower()}: " + ", ".join(
+                f"{counts.get(k, 0)} {rankings.KIND_LABELS[k].lower()}" for k in rankings.KINDS))
+        await ctx.send("🏅 Rankings rebuilt — " + "; ".join(parts) + ".")
 
 
 def explain_embed() -> discord.Embed:
     s = config.rankings
     return theme.embed("🏅 How the rankings work", (
-        "Ratings come from **tournament matches only**, a bit like the ICC rankings.\n\n"
+        "Ratings work a bit like the ICC rankings, in two tables:\n"
+        f"• **Overall** — every recorded match, friendlies and tournaments (`{P}rankings overall`)\n"
+        f"• **Tournament** — every tournament match in history, all tournaments combined (`{P}rankings tournament`)\n\n"
         "**1. Match points** — every match gives batting points (runs, scaled by strike rate, plus 50 / 100 "
         "bonuses and a little extra for not out) and bowling points (20 per wicket, runs saved against the "
         "average economy, five-fors, hat-tricks, maidens). Knockouts, semi-finals and finals count more, and a win "
@@ -145,6 +166,6 @@ def explain_embed() -> discord.Embed:
         f"**3. Experience** — you reach your full rating after {s.get('full_rating_matches', 8)} matches.\n"
         "**4. Scale** — about 500 is an average player; 1000 can never quite be reached.\n"
         "**All-rounders** — batting × bowling ÷ 1000.\n\n"
-        f"You need **{s.get('min_matches', 2)}** tournament matches to be ranked"
+        f"You need **{s.get('min_matches', 2)}** matches in a table to be ranked in it"
         + (f", and drop out after {s['inactive_days']} days without one." if s.get("inactive_days") else ".")
         + "\n▲ / ▼ show the move since the last update."), theme.GOLD)

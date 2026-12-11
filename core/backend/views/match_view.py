@@ -1,6 +1,7 @@
 import discord
 import logging
 from core.backend.lobby import try_join, try_leave, lobby_embed
+from core.backend.permissions import can_control
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +97,10 @@ class JoinMatchView(discord.ui.View):
     async def toss_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         from core.commands.match import run_toss
         mi = self.match_instance
-        if not await self.check_active(interaction) or not await self.host_only(interaction, "do the toss"):
+        if not await self.check_active(interaction):
+            return
+        if not can_control(mi, interaction.user):
+            await interaction.response.send_message("Only the host or a captain can do the toss.", ephemeral=True)
             return
         await interaction.response.defer()
         problem = await run_toss(mi, interaction.channel, interaction.user)

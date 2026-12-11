@@ -24,6 +24,12 @@ try:  # httpx is preferred (connection pooling); urllib is the zero-dependency f
 except Exception:  # pragma: no cover - depends on environment
     httpx = None
 
+from core.config import config
+
+# errors where Turso never received the request, so sending it again is safe
+RETRYABLE = ((httpx.RemoteProtocolError, httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+             if httpx is not None else ())
+
 load_dotenv()
 logger = logging.getLogger(__name__)
 
@@ -91,7 +97,13 @@ class TursoDB:
         self._headers = {"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"}
         self.client = None
         if httpx is not None:
-            self.client = httpx.AsyncClient(timeout=15.0, headers=self._headers)
+            self.client = self._new_client()
+
+    def _new_client(self):
+        # Turso closes idle connections; closing ours first means a pooled connection is rarely dead when reused
+        keepalive = float(config.database.get("keepalive_seconds", 5) or 5)
+        return httpx.AsyncClient(timeout=15.0, headers=self._headers,
+                                 limits=httpx.Limits(keepalive_expiry=keepalive))
 
     async def close(self):
         if self.client is not None:
@@ -100,7 +112,17 @@ class TursoDB:
     async def _post(self, payload: dict) -> dict:
         endpoint = f"{self.url}/v2/pipeline"
         if self.client is not None:
-            response = await self.client.post(endpoint, json=payload)
+            retries = max(0, int(config.database.get("retries", 2) or 0))
+            for attempt in range(retries + 1):
+                try:
+                    response = await self.client.post(endpoint, json=payload)
+                    break
+                except RETRYABLE as e:
+                    # the server closed a pooled connection (or we couldn't connect): the request never ran
+                    if attempt >= retries:
+                        raise
+                    logger.info("turso: %s, retrying (%d/%d)", type(e).__name__, attempt + 1, retries)
+                    await asyncio.sleep(0.2 * (attempt + 1))
             response.raise_for_status()
             return response.json()
 

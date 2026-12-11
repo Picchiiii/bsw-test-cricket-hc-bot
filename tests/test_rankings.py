@@ -68,6 +68,22 @@ def test_pictures_render():
               "best_rating": 900, "best_rank": 1} for i in range(1, 13)]
     assert render_rankings("batting", table, 12).startswith(PNG)
     assert render_rankings("bowling", [], 0).startswith(PNG)
+    assert render_rankings("allrounder", table, 12, "overall").startswith(PNG)
+
+
+def test_overall_rankings_use_every_match_and_tournament_rankings_only_tournaments():
+    from core.tournament import rankings
+    now = int(time.time())
+    rows = []
+    for i in range(3):        # Fran plays friendlies only; Tess plays tournaments only
+        rows.append({**line("fran", f"f{i}", now - i * DAY, runs=60, balls=20), "tournament_id": None, "stage": None})
+        rows.append({**line("tess", f"t{i}", now - i * DAY, runs=30, balls=20), "tournament_id": "T1"})
+    out = rankings.compute_all(rows, now)
+    assert {r["userid"] for r in out["overall:batting"]} == {"fran", "tess"}
+    assert {r["userid"] for r in out["batting"]} == {"tess"}, "friendlies never count in the tournament table"
+    assert out["overall:batting"][0]["userid"] == "fran"
+    assert rankings.split_kind("overall:bowling") == ("overall", "bowling")
+    assert rankings.split_kind("bowling") == ("tournament", "bowling")
 
 
 @run
@@ -92,13 +108,26 @@ async def test_rankings_after_tournament_matches_and_commands():
 
     await w.cmd("rankings", admin, ch)
     msg = ch.messages[-1]
-    assert "Batting rankings" in msg.text() and msg.files and msg.files[0].filename == "rankings-batting.png"
-    await w.cmd("rankings", admin, ch, "bowl", "text")
-    assert "Bowling rankings" in last(ch) and not ch.messages[-1].files
+    assert "Overall batting rankings" in msg.text() and msg.files[0].filename == "rankings-overall-batting.png"
+    await w.cmd("rankings", admin, ch, "tournament")
+    msg = ch.messages[-1]
+    assert "Tournament batting rankings" in msg.text() and msg.files[0].filename == "rankings-tournament-batting.png"
+    await w.cmd("rankings", admin, ch, "bowl", "t", "text")
+    assert "Tournament bowling rankings" in last(ch) and not ch.messages[-1].files
+    # both scopes are stored: tournament under the plain kind, overall under "overall:<kind>"
+    assert await rankings.table(w.db, "batting", scope="overall")
+    assert {r["userid"] for r in await rankings.table(w.db, "batting", scope="tournament")}
+    # tournament leaderboard: every tournament match combined; overall: career profiles
+    await w.cmd("lb", admin, ch, "runs", "tournament")
+    assert "Tournament most runs" in last(ch) and "L1" in last(ch), last(ch)
+    await w.cmd("lb", admin, ch, "coins", "tournament")
+    assert "aren't earned per tournament" in last(ch)
+    await w.cmd("leaderboard", admin, ch, "wickets")
+    assert "Most wickets" in last(ch) and "every recorded match" in last(ch)
     await w.cmd("rankings", admin, ch, "how")
     assert "How the rankings work" in last(ch)
     await w.cmd("myrank", admin, ch, l1.member.mention)
-    assert "#" in last(ch) and "Batting" in last(ch)
+    assert "Overall · Batting" in last(ch) and "Tournament · Batting" in last(ch) and "#" in last(ch)
     await w.cmd("myrank", admin, ch)
     assert "needed for a ranking" in last(ch) or "Not ranked" in last(ch)
 

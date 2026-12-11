@@ -1,6 +1,6 @@
-# Command reference (v2.1.0)
+# Command reference (v2.4.0)
 
-This page lists every command, with its aliases and who may use it. The prefix is `+` (set in `config.toml`).
+This page lists every command, with its aliases and who may use it. The global prefix is `+` (set in `config.toml`): it works in every server. A server admin can add the server's own prefix with `+prefix <new>`; both then work there, and so does mentioning the bot.
 `<x>` means required and `[x]` optional. `A|B` means "one of these". You can name a player with a mention, an ID, or (inside a match) their name.
 
 **Who can use a command:**
@@ -31,9 +31,11 @@ The bot owner can also do everything a captain or host can.
 | `+kick @user` | `k` | Remove a player | host; a captain for their own team |
 | `+lock_lobby` / `+unlock_lobby` | `ll` / `ul` | Stop or allow new players joining | host |
 | `+change_host @user` | `ch` | Hand over host | host |
-| `+settings [name] [value]` | `set` | View or change the advanced rules: innings over cap, follow-on %, timers, AFK limit, rep run cap, subs… | host (before the start) |
+| `+settings [name] [value]` | `set` | View or change the advanced rules: innings over cap, follow-on %, timers, AFK limit, rep run cap, subs… Each setting in the list has its command in grey (for example `+settings rep_run_cap 30`): tap or click it to copy, change the number and send | host (before the start) |
 | `+setrep <player> [on\|off]` | `rep`, `markrep` | Mark a player as a representative (R) | host |
-| `+cpu add [A\|B] [n]` / `+cpu remove <name\|all>` | `cpus`, `ai` | CPU players (friendlies, lobby only) | host |
+| `+addbot [A\|B] [n]` | `ab` | Add bot players, named **Bot 1**, **Bot 2** … (friendlies, lobby only). `+ab B 2` adds two to Team B | host |
+| `+removebot <Bot n\|n\|all>` | `rb` | Take bot players out again: `+rb Bot 2`, `+rb 2` or `+rb all` | host |
+| `+cpu add\|remove …` | `cpus`, `ai` | The older form of `+ab` / `+rb`; still works | host |
 | `+tm [match number]` / `+tm off` | `tmatch`, `tournamentmatch` | Mark this lobby as a tournament fixture, or make it a friendly again (captains only see their own team's fixtures) | host of the lobby, organiser |
 | `+yeet` | `y`, `abandon` | Delete the lobby or abandon the match (nothing is recorded) | host |
 
@@ -47,13 +49,13 @@ The card shows the tournament name, match number and stage for tournament fixtur
 
 | Command | Aliases | What it does | Who |
 |---|---|---|---|
-| `+toss` | `t` | Start the toss (or press **Toss**) | host |
+| `+toss` | `t` | Start the toss (or press **Toss**) | host, either captain |
 | `+start` | `s` | Start the match (or press **Start**) | host |
-| `+nextplayer @player` | `np`, `sendnext`, `nextbat`, `nextbowl` | For a batting-side player: they bat next. For a bowling-side player: they bowl the next over. Can bring back a batter who retired AFK | that side's captain, owner |
+| `+nextplayer [@player]` | `np`, `sendnext`, `nextbat`, `nextbowl` | For a batting-side player: they bat next. For a bowling-side player: they bowl the next over. Can bring back a batter who retired AFK. With no player, the captain gets the menu for their side (`+nextbat` / `+nextbowl` choose the side) | that side's captain, owner |
 | `+declare` | `dec` | Declare the innings closed (not in the 4th innings, after the minimum overs) | batting captain |
 | `+pause` | `hold` | Pause after the current ball | host, captains, organisers (tournament matches), owner |
 | `+resume [force]` | `r`, `nextday`, `nd`, `continue` | Resume a pause or start the next day. **Both captains must press Confirm within 2 minutes.** `force` skips that (owner only) | host, captains, owner |
-| `+sub <out> <in> [rep]` | `substitute`, `subs` | Bring a player in for someone, after a **Yes/No** check. Players from the other team are refused. With no arguments it shows the bench and the substitutions so far | that team's captain, owner |
+| `+sub <out> <in> [rep]` | `substitute`, `subs` | Ask a player to come in for someone. The player coming in presses **Accept** or **Decline**; the captain can **Cancel**. Nothing changes until they accept. Players from the other team are refused. With no arguments it shows the bench and the substitutions so far | that team's captain, owner |
 | `+score` | `sb`, `live` | Post the live scoreboard again | anyone |
 | `+scorecard [innings \| match id]` | `sc`, `card` | Full batting and bowling card | anyone |
 | `+instance` | `i` | Match details | anyone |
@@ -77,6 +79,7 @@ The card shows the tournament name, match number and stage for tournament fixtur
 | `+commentary [count]` | `comm`, `cm` | The last balls of commentary (default 15, up to 30) | anyone |
 | `+squads` | `xi`, `lineups` | Both XIs: who has batted, who is yet to bat, bowling figures, captains, reps, subs | anyone |
 | `+required` | `req`, `need`, `situation` | Runs needed, wickets left, overs left today and in the match | anyone |
+| **Bat** / **Bowl** buttons | | On the live scoreboard: the last 6 inputs of the batter (or bowler) in now — what they picked, what the other player picked, and the result, with the wicket ball marked. Only the person who pressed sees it | anyone |
 
 ## 4. Stats and profile
 
@@ -84,11 +87,12 @@ The card shows the tournament name, match number and stage for tournament fixtur
 |---|---|---|
 | `+profile [@user]` | `me` | Profile card |
 | `+userstats [@user] [scope] [image]` | `us`, `stats` | Batting, bowling and results. Buttons switch between **Overall** (career), **Friendly**, **Tournament** (all tournaments), **Per tournament** (one line each) and **Past matches**. Scope words: `overall`, `friendly`, `tournament`, `tours`, `matches`. Add `image` (or `card`, `pic`), or press **🖼️ Image**, for a PNG stats card with the player's rankings |
-| `+rankings [batting\|bowling\|allrounder] [text]` | `ranking`, `ranks`, `icc`, `ratings` | ICC-style rankings from tournament matches, with a PNG table (`text` = no picture). `+rankings how` explains the rating. Kind words: `bat`, `bowl`, `ar`, `all` |
-| `+myrank [@user]` | `myranking`, `mr`, `rating` | A player's batting, bowling and all-rounder rank, rating, movement, best rating and best rank |
+| `+rankings [batting\|bowling\|allrounder] [overall\|tournament] [text]` | `ranking`, `ranks`, `icc`, `ratings` | ICC-style rankings with a PNG table (`text` = no picture). **Overall** (the default) uses every match; **tournament** (`t`, `tour`) uses every tournament match in history, all tournaments combined. `+rankings how` explains the rating. Kind words: `bat`, `bowl`, `ar`, `all`. Example: `+rankings bowl tournament` |
+| `+myrank [@user]` | `myranking`, `mr`, `rating` | A player's batting, bowling and all-rounder rank, rating, movement, best rating and best rank, in both tables (overall and tournament) |
 | `+compare @a [@b] [overall\|friendly\|tournament]` | `cmp` | Two players side by side. With one mention you are compared with them |
 | `+matchlog [@user]` | `ml`, `history` | Recent matches |
-| `+leaderboard [category] [server]` | `lb`, `top` | runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm |
+| `+analysis [@player] [bat\|bowl] [match]` | `an`, `analyse`, `analyze` | Input analysis: how often they pick each number, runs and outs on each, favourite number, repeats, "after X they pick Y" patterns, style and tips. Looks at their saved matches (the last 50) plus the match in play here; `match` = this match only. Two pages: batting and bowling. Example: `+an @Sam bowl` |
+| `+leaderboard [category] [tournament] [server]` | `lb`, `top` | runs, wickets, coins, wins, matches, average, highest, hattricks, sixes, potm. **Overall** (the default) is everyone's career; add `tournament` (`t`) for every tournament match, all tournaments combined (no coins board there). `server` = this server's members only. Example: `+lb wickets tournament` |
 | `+setdesc <text>` | `description`, `bio` | Profile description |
 | `+exportprofile` | `export` | Your profile as HandCricket JSON |
 
@@ -151,3 +155,4 @@ Aliases of `+tour`: `tournament`, `tn`, `tourney`. `+tour help` shows every sub-
 |---|---|---|
 | `+help [topic]` | `h`, `commands`, `rules` | Help menu (`+rules` opens the rules page) |
 | `+ping` | `p` | Latency |
+| `+prefix [new\|reset]` | `setprefix` | Show the prefixes. Server admins (Administrator) set the server's own prefix (`+prefix !`, at most 5 characters, no spaces) or remove it (`+prefix reset`). The global `+` keeps working |

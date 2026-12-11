@@ -4,6 +4,42 @@ The bot's version is in `core/version.py`, and `+botstats` shows it. Each comman
 
 ---
 
+## 2.4.0 — 2026-12-11
+
+### New
+
+- **Overall and tournament rankings.** There are now two ranking tables, each with batting, bowling and all-rounder:
+  - **Overall**: every match, friendlies and tournaments. This is the default: `+rankings`, `+rankings bowl`.
+  - **Tournament**: every tournament match in history, all tournaments combined: `+rankings tournament`, `+rankings bowl t`.
+
+  `+myrank` shows your place in both. The website's Rankings page has an **Overall / Tournaments** switch, and player pages show both.
+- **Overall and tournament leaderboards.** `+lb runs` is everyone's career, as before. `+lb runs tournament` adds up every tournament match in history. All categories work, except coins. The website's Leaderboard page has the same **Overall / Tournaments** switch.
+- **`+np` opens a menu.** `+np` with no player sends the captain the menu for their side (the next batter or the next over's bowler), so you can pick from the list. `+np @player` works as before.
+- **Copyable settings.** `+settings` shows each setting's command in grey, for example `+settings rep_run_cap 30`. Tap or click it to copy, change the number and send it.
+
+### Fixes
+
+- **A rep's runs no longer count for their own stats.** A representative's runs still count for the team and stay on the scorecard. But they no longer go into the rep's career runs, average, highest score, fifties, coins, leaderboards or rankings, and neither do their balls, outs or ducks. A rep's bowling (if reps may bowl) still counts. Matches recorded before this update are not changed.
+
+---
+
+## 2.3.0 — 2026-12-11
+
+### New
+
+- **Bot players: `+ab` (`+addbot`).** The host adds bot players to a friendly lobby. They are named **Bot 1**, **Bot 2** and so on. `+ab B 3` adds three to Team B. `+rb Bot 2` (`+removebot`) takes one out, and `+rb all` takes them all out. The older `+cpu add` / `+cpu remove` still work.
+- **Captains can do the toss.** The host or either captain can type `+toss` or press **Toss**.
+- **Server prefixes.** `+` works in every server. A server admin (Administrator) can add the server's own prefix with `+prefix !`, and remove it with `+prefix reset`. `+prefix` shows the prefixes. The global `+` keeps working, and so does mentioning the bot.
+- **Substitutes must accept.** After `+sub <out> <in>`, the player coming in gets **Accept** and **Decline** buttons. Nothing changes until they accept. The captain who asked can press **Cancel**. Bot players don't need to accept.
+- **Bat and Bowl buttons on the live scoreboard.** They show the last 6 inputs of the batter or bowler in now: what they picked, what the other player picked, and what happened, with the wicket ball marked. Only the person who pressed sees the list.
+- **`+analysis` (`+an`).** It looks at the numbers you pick: how often you pick each one, the runs and outs on each, your favourite number, how often you repeat your last number, "after a 6 you go 4" patterns, your style, and tips. `+an @Sam bowl` shows Sam's bowling, and `+an match` looks at this match only. Picks are saved from the end of each match from this version on.
+
+### Fixes
+
+- **"Server disconnected without sending a response" warnings.** Turso closes idle connections, and the bot sometimes sent a request on one that was already closed, so the tournament loops logged `RemoteProtocolError`. The bot now sends such a request again (up to 2 times, `[database] retries`), and closes its own idle connections first (`keepalive_seconds`).
+
+---
+
 ## 2.2.0 — 2026-12-11
 
 ### Guide on the website

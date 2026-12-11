@@ -55,8 +55,20 @@ _GAME_DEFAULTS = {
     # both captains must confirm +resume within this many seconds, otherwise the request expires
     "resume_confirm_seconds": 120,
     # ── substitutes ──
-    # seconds the captain has to confirm a +sub with the Yes / No buttons
+    # seconds the incoming player has to Accept or Decline a +sub request
     "sub_confirm_seconds": 60,
+    # ── analysis ──
+    # how many of a player's most recent finished matches +analysis looks at
+    "analysis_matches": 50,
+    # fewest deliveries before +analysis gives tips
+    "analysis_min_balls": 12,
+}
+
+_DATABASE_DEFAULTS = {
+    # a request that fails because Turso closed the connection is retried this many times
+    "retries": 2,
+    # close idle connections after this many seconds, before Turso does
+    "keepalive_seconds": 5,
 }
 
 _ECONOMY_DEFAULTS = {
@@ -166,7 +178,9 @@ class Config:
     log: dict = field(default_factory=dict)
     webhooks: dict = field(default_factory=dict)
     rankings: dict = field(default_factory=dict)
+    database: dict = field(default_factory=dict)
     owner_ids: tuple = ()
+    max_prefix_length: int = 5
 
 
 def _load() -> Config:
@@ -191,6 +205,8 @@ def _load() -> Config:
     webhooks.update(raw.get("webhooks", {}))
     rankings = dict(_RANKING_DEFAULTS)
     rankings.update(raw.get("rankings", {}))
+    database = dict(_DATABASE_DEFAULTS)
+    database.update(raw.get("database", {}))
     owners = []
     for part in str(os.getenv("OWNER_IDS") or "").replace(";", ",").split(","):
         if part.strip().isdigit():
@@ -211,7 +227,9 @@ def _load() -> Config:
         log=log,
         webhooks=webhooks,
         rankings=rankings,
+        database=database,
         owner_ids=tuple(owners),
+        max_prefix_length=int(raw.get("max_prefix_length", 5) or 5),
     )
 
 
