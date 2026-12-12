@@ -100,13 +100,17 @@ class MatchInstance:
             'squad_check_seconds': GAME_CFG.get("squad_check_seconds", 60),
         }
         self.lobby_lock = False
+        # in-memory only (not saved): guards against the same action twice at once
+        self.starting = False           # a start is in progress (run_start)
+        self.toss_in_progress = False   # a toss or bat/bowl prompt is open (run_toss)
         self.game_started = False
 
         # --- mode (core/backend/modes.py): "classic" = one batter at a time, "multi" = two batters together ---
         self.mode = "classic"
         self.non_striker: discord.User = None    # multiplayer: the batter at the other end (None = batting alone)
         self.non_striker_stats = fresh_batter_stats()
-        self.non_striker_zeros = 0               # the non-striker's dots in the current over
+        self.non_striker_zeros = 0               # unused since 2.5.2 (multiplayer dots are counted per over in
+                                                 # zeros_by_batsman); kept so older saved matches still load
         self.partnership = {"runs": 0, "balls": 0}   # the current partnership (multiplayer)
         self.partnerships: list = []             # partnerships that ended this innings: {a, b, runs, balls, wicket}
 
@@ -172,6 +176,8 @@ class MatchInstance:
         self.interrupt = asyncio.Event()
         self.resume_event = asyncio.Event()
         self.scorecard_message = None
+        self.scorecard_view = None     # the buttons under scorecard_message (in memory only)
+        self.lobby_view = None         # the newest lobby card's buttons (in memory only)
         self.pending_views = {}        # {"batsman": PlayerView, "bowler": PlayerView}
         self.awaiting_ball = False     # True while both players are being asked for a ball (safe moment to sub)
         self.squad_check_pending = False  # set by resume: show the squads before the next ball

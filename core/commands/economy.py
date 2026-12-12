@@ -3,9 +3,11 @@
 Command names and aliases follow the HandCricket bot (profile/me, userstats, leaderboard/lb, matchlog)
 so players moving between the two feel at home; economy commands follow common Discord conventions.
 """
+import asyncio
 import io
 import json
 import time
+import weakref
 import discord
 from discord.ext import commands
 
@@ -17,6 +19,19 @@ from core.ui.paginator import send_pages
 from core.ui import player_stats
 from core.backend.resolve import find_user
 from core.backend import modes
+
+# One lock per user for purchases: `buy` reads the inventory, charges, then writes the inventory back, so two
+# purchases by the same person at the same moment must run one after the other (the bot is one process).
+# Weak values: a lock disappears once no purchase holds it, so this never grows.
+_purchase_locks: "weakref.WeakValueDictionary[int, asyncio.Lock]" = weakref.WeakValueDictionary()
+
+
+def _purchase_lock(user_id: int) -> asyncio.Lock:
+    lock = _purchase_locks.get(user_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        _purchase_locks[user_id] = lock
+    return lock
 
 ECO = config.economy
 DAY = 24 * 3600
@@ -413,6 +428,11 @@ def economy(bot: commands.Bot):
         if item is None:
             await ctx.send(f"No item called **{item_name}**. See `{config.prefix}shop`.")
             return
+        lock = _purchase_lock(ctx.author.id)     # keep a strong reference while buying
+        async with lock:
+            await _buy(ctx, item)
+
+    async def _buy(ctx, item):
         row = await db_profile(ctx.author)
         inv = json.loads(row.get("inventory") or "[]")
         if item["id"] in inv:

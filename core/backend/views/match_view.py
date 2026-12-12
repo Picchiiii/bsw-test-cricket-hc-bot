@@ -128,3 +128,21 @@ class JoinMatchView(discord.ui.View):
                 await self.message.edit(view=self)
             except Exception:
                 pass
+
+
+async def send_lobby_card(mi, send, content=None):
+    """Post the lobby card with its buttons (Join, Leave, Lock, Toss, Start…) via `send` (ctx.send or
+    channel.send). The previous card's buttons stop and are removed, so only the newest card has them."""
+    view = JoinMatchView(mi, None)
+    msg = await send(content=content, embed=lobby_embed(mi), view=view)
+    view.message = msg
+    old = getattr(mi, "lobby_view", None)
+    mi.lobby_view = view
+    if old is not None and old is not view:
+        old.stop()
+        if old.message is not None:
+            try:
+                await old.message.edit(view=None)
+            except Exception:
+                pass
+    return msg

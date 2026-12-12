@@ -102,7 +102,8 @@ incomplete, it was completed following the two spec documents in `core/assets/do
 * Each channel has its own `MatchInstance` and its own background task (`bot.active_matches` keeps its
   `{channel_id: MatchInstance}` shape, as the spec required).
 * DM picks are matched by player **and** DM channel **and** time, so matches can't steal each other's picks.
-* **Persistence:** after every ball a coalescing writer saves (a) the full match state to the existing
+* **Persistence:** after every ball a save is scheduled; a coalescing writer (at most one write per second
+  per match, the newest state wins) saves (a) the full match state to the existing
   `ongoing_matches` table and (b) a public snapshot to `matches` for the website. One write in flight per
   match, never blocks play; a failed write is logged and retried with the next ball.
 * **Restart:** on start-up every saved lobby and match is restored. Lobbies reappear with a fresh Join
@@ -420,15 +421,19 @@ The user-facing list is in `docs/CHANGELOG.md`, and every command is in `docs/CO
 | Change | How it works |
 |---|---|
 | Ball log | `MatchInstance.log_ball()` is called before each ball changes the state. It records innings, over, ball, batter, bowler, both picks and a code (`0`–`6`, `W`, `NB`, `A` for AFK). `ball_log` is saved with the match, so timelines survive restarts. `balls_for(player, role)` feeds `+timeline`, `+prevovers`, `+h2h` and `+mstats` |
-| Scoreboard re-send | `scoreboard_signature()` captures score, wickets, overs, innings and batter/bowler. `refresh_scorecard(resend=True)` deletes the old message and sends a new one only when the signature changed and `scoreboard_resend_seconds` have passed. Otherwise it edits in place. The message carries `MatchLinksView("Match page")` |
+| Scoreboard re-send | `scoreboard_signature()` captures score, wickets, overs, innings and batter/bowler. `refresh_scorecard(resend=True)` deletes the old message and sends a new one only when the signature changed and `scoreboard_resend_seconds` have passed. Otherwise it edits in place. The message carries `LiveScoreView` (kept as `mi.scorecard_view`, runtime only). The old message goes through `retire_scoreboard()`: its view is stopped, its buttons removed, then it is deleted; at a new innings (`keep_old=True`) the previous innings' last board stays, without buttons |
 | Next player | `promote_next_batsman()` order: a `+np` choice (`mi.nxt_batsman`), else the captain's menu for `next_player_timeout`, else the first eligible batter in team order. `get_eligible_batsmen()` lists fresh batters first, then AFK-retired ones. `send_next_bowler()` falls back to `bowler_rotation()`. Only the next over's bowler is queued "on deck" now |
 | AFK | `afk_strikes` counts misses in total and is reset only by `begin_innings_state()`. `afk_hits` records how often a player hit the limit this innings. On the first batter hit, `retire_afk_batter()` marks the card row `retired="afk"` (shown as "retired not out (AFK)") and the batter can come back. On the second hit they are out AFK and the wicket goes to the side. For bowlers, `replace_afk_bowler(ban=False)` on the first hit and `ban=True` on the second |
 | DM situation | `situation_text()` is shared by the prompt embed and the ball-result DM. The prompt adds both players' figures, this over and an AFK warning |
 | Pick race | `_PickWaiter` registers the `wait_for` before the prompt DMs go out, so an instant answer is never missed |
+| No-ball (2.6.0) | `handle_noball(bat_pick)` adds 1 (an extra) plus `capped_runs(bat_pick)` to the batter's runs (and 4s/6s, not balls faced); the bowler concedes both. It returns the runs off the bat, so `resolve_ball` can run `check_rep_cap()` and, in multiplayer, swap the strike on an odd number. The ball log keeps code `NB` with the batter's pick, and `summarise()` / `analysis.analyse()` add that pick back. AFK is checked before the no-ball, so bowler 0 + no answer is only an AFK |
+| DMs when play stops (2.6.0) | `dm_in_play(title, text)` DMs the batters in (not out) and the bowler. Called from `_close_innings()`, `call_stumps()` and `abandon()`. `complete_over()` DMs the bowler who just finished (after the channel post), and `replace_afk_bowler()` DMs the bowler taken off |
 
 ## Permissions (`core/backend/permissions.py`)
 
-`can_pause` (host, captain, owner, tournament organiser), `can_resume` (host, captain, owner) and `can_set_next(bot, mi, user, side)` (that side's captain, owner). Commands and buttons use these instead of their own checks.
+`can_pause` (host, captain, owner, tournament organiser), `can_resume` (host, captain, owner) and `can_set_next(bot, mi, user, side)` (that side's captain, owner). Commands and buttons use these instead of their own checks. `captain_side(mi, user)` gives the team a user captains (used by `+ctn` and `+talk`).
+
+**`+talk` / `/talk` (`core/commands/live.py`).** `run_talk()` holds the rules for both forms: `talk_targets()` (the captain's own batters at the crease, or their bowler; never the captain themself or a bot player), `talk_max_chars`, and one cooldown per captain (`talk_cooldown_seconds`, `_talk_last`, in memory). `/talk` is an `app_commands.command` added to `bot.tree` (synced in `setup_hook`); it checks `packs.why_off("talk")` itself, because the pack check only runs for text commands.
 
 ## Resume confirmation (`core/backend/views/resume_view.py`)
 
@@ -436,7 +441,7 @@ The user-facing list is in `docs/CHANGELOG.md`, and every command is in `docs/CO
 
 ## Lobby (`core/backend/lobby.py`, `views/match_view.py`, `commands/match.py`)
 
-`settings_lines(mi)` and `tournament_stage_text(info)` build the new card fields. `run_toss()` and `run_start()` were moved out of the command bodies so the **Toss** and **Start** buttons share the same code (including the maintenance check).
+`settings_lines(mi)` and `tournament_stage_text(info)` build the new card fields. `send_lobby_card(mi, send)` posts the card with `JoinMatchView` (used by `+create`, `+pl` before the start and the restore after a restart). `mi.lobby_view` (runtime only) is the newest card's view; the previous one is stopped and its buttons removed. `run_toss()` and `run_start()` were moved out of the command bodies so the **Toss** and **Start** buttons share the same code (including the maintenance check).
 
 ## Substitutions (`core/commands/squad.py`)
 
@@ -620,7 +625,8 @@ The user-facing list is in `docs/CHANGELOG.md`. This section explains how it wor
 - **Engine** (`game.py`), all guarded by `mi.is_multi`:
   - `ensure_openers` → `fill_non_striker()` asks the batting captain for the second opener.
   - `get_eligible_batsmen` leaves out both batters at the crease.
-  - `swap_strike()` swaps the batter, their per-over stats (DM timeline) and their dot count. `resolve_ball`
+  - `swap_strike()` swaps the batter and their per-over stats (DM timeline). The dot count (`zeros_by_batsman`)
+    belongs to the over in multiplayer: it is not swapped, and a new batter or substitute keeps it. `resolve_ball`
     calls it after odd credited runs (after `check_rep_cap`, so a replacement after a rep retirement takes the
     far end), and `complete_over` calls it at the end of every over.
   - `bring_in_next_batter()` = `promote_next_batsman()`, else `bat_on_alone()` (the non-striker takes strike

@@ -59,6 +59,8 @@ class TossView(discord.ui.View):
     async def on_timeout(self):
         for child in self.children:
             child.disabled = True
+        if not self.decided:
+            self.match_instance.toss_in_progress = False   # nobody called: a new toss may start
         if not self.decided and self.message:   # FIX (B18): one edit, after the loop
             try:
                 await self.message.edit(content=f"⏱️ Toss timed out. The host or a captain can run `{config.prefix}toss` again.", view=None)
@@ -116,7 +118,11 @@ class TossView(discord.ui.View):
             color=theme.GOLD if won else theme.BLUE,
         )
         embed.set_footer(text=theme.footer_text("Toss"))
-        batball_message = await self.message.reply(content=toss_winner.mention, embed=embed, view=batballview)
+        try:
+            batball_message = await self.message.reply(content=toss_winner.mention, embed=embed, view=batballview)
+        except Exception:
+            mi.toss_in_progress = False
+            raise
         batballview.message = batball_message
         if is_cpu(toss_winner):
             await batballview.auto_choose()

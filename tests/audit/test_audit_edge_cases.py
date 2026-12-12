@@ -121,6 +121,10 @@ async def test_team_names_are_stored_with_markdown_backslashes():
 
 @run
 async def test_host_can_be_substituted_out_of_their_own_lobby():
+    """EC-05, corrected after the audit. The audit version asserted that a host who subs themself out must
+    stop being host. That is not the rule: docs/PLAYER_GUIDE.md ("The host stays the host") says the host
+    keeps hosting after a substitution. This checks the documented rule instead: the substitute plays,
+    the old player is out of the team, and the host is unchanged."""
     w = World()
     await w.setup()
     ch = w.channel()
@@ -132,11 +136,12 @@ async def test_host_can_be_substituted_out_of_their_own_lobby():
     newbie = make_players(w, ["Newbie"])[0]
     await w.cmd("sub", p[0], ch, p[0].member, newbie.member)
     await asyncio.sleep(0.05)
-    other = w.channel()
-    await w.cmd("create", p[0], other)              # the ex-player host now hosts two lobbies
-    two = sum(1 for m in w.bot.active_matches.values() if m.host == p[0].member)
-    save_evidence("host_subbed_out", {"host_in_players": p[0].member in mi.players, "lobbies_hosted": two})
-    assert p[0].member in mi.players or mi.host != p[0].member, "the host is no longer a player but keeps host powers"
+    save_evidence("host_subbed_out", {"host_in_players": p[0].member in mi.players,
+                                      "newbie_in_players": newbie.member in mi.players,
+                                      "host_unchanged": mi.host == p[0].member})
+    assert newbie.member in mi.players, "the substitute did not take the place"
+    assert p[0].member not in mi.players, "the outgoing player is still in the team"
+    assert mi.host == p[0].member, "the host must stay the host (PLAYER_GUIDE: 'The host stays the host')"
 
 
 @run

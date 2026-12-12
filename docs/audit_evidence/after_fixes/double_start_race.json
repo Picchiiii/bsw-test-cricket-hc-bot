@@ -1,0 +1,9 @@
+{
+  "run_start_results": [
+    null,
+    "The match is already starting."
+  ],
+  "starting_messages": 1,
+  "game_objects_created": 1,
+  "mi_game_is_the_running_game": true
+}

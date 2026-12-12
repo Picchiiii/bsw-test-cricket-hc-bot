@@ -4,6 +4,114 @@ The bot's version is in `core/version.py`, and `+botstats` shows it. Each comman
 
 ---
 
+## 2.6.0 — 2026-12-12
+
+### New
+
+- **`+talk` and `/talk`: captains talk to their players in private.** During an innings a captain can DM
+  their own players in action: their batter (both batters in multiplayer) when the team bats, their bowler
+  when it bowls. Example: `+talk rotate the strike, no risks`. The channel only sees "**Sam** (captain) sent
+  a message to their batter", never the text. With the slash command `/talk` the reply is shown only to you;
+  with `+talk` the bot deletes your message if it has **Manage Messages**. One message every 10 seconds.
+- **Captains can rename their own team.** `+ctn A Lions`, or just `+ctn Lions` for your own team. The
+  host can still rename both teams.
+- **`+swap` by number.** `+swap 1 5` swaps the 1st player of Team A with the 5th of Team B (the numbers in
+  the lobby list). Mentions still work, and `+swap @Ravi 2` swaps Ravi with the 2nd player of the other team.
+- **`+pl` in the lobby shows the lobby buttons** (Join, Leave, Lock, Toss, Start…), the same as when the
+  match was created. Only the newest lobby card keeps the buttons; older ones lose them.
+- **DMs when your part of play stops.** The bowler gets a DM when their over is done (or when they're taken
+  off mid-over). The batters and the bowler in action get a DM when the innings ends (all out, declared,
+  target chased…), at stumps and if the match is abandoned.
+
+### Changed
+
+- **No-balls: the batter's number counts too.** A no-ball is now +1 **plus the number the batter picked**.
+  Example: bowler 0, batter 4 → **5 runs**: 1 extra and 4 to the batter (a four in their figures). The
+  bowler concedes all 5. The ball is still bowled again, and the batter still can't be out. In multiplayer,
+  an odd number off a no-ball swaps the strike. If the batter doesn't answer, it's only an AFK, with no
+  no-ball run (as before).
+- **Old scoreboards lose their buttons.** When the live scoreboard is sent again, the old one's buttons
+  stop working and are removed. The last scoreboard of each innings stays in the channel as a record,
+  without buttons.
+
+### For server owners
+
+- New settings in `config.toml` → `[game]`: `talk_cooldown_seconds` (default `10`) and `talk_max_chars`
+  (default `500`).
+- `/talk` is the bot's first slash command. The bot registers it when it starts (or run `+sync`). It may
+  take a few minutes to show in Discord.
+
+---
+
+## 2.5.2 — 2026-12-12
+
+### Changed
+
+- **Multiplayer: 4 dots per over for both batters together.** Before, each batter had their own four dots,
+  so two batters could play dots for a whole over just by taking a single in between. Now the over has 4
+  dots, shared by both batters. The **5th dot in the over is out**, whoever plays it, and a new batter
+  carries on with the over's count. The count starts again at 0 every over.
+
+  Example: A plays 2 dots, takes a single, then B plays 2 dots. That's 4 for the over, so B's next dot is
+  out.
+
+  The ball DM and `+strike` show the over's count ("Dots this over (both batters): 3/4"). Classic matches
+  are unchanged: each batter has their own four dots, and a new batter starts at 0.
+
+---
+
+## 2.5.1 — 2026-12-12
+
+Bug fixes from a full test and security review. Gameplay rules are unchanged.
+
+### Fixed
+
+- **A match can't start twice.** Two `+start` commands at the same moment (or a double click on **Start**)
+  started two games in one channel, and the score could jump between them. Now the second one is told
+  "The match is already starting." If a start fails (for example during maintenance), `+start` works again.
+- **The toss can't be redone.** Once the toss is decided, `+toss` says who bats first instead of starting a
+  new toss, and two `+toss` at once open only one toss. If nobody answers the toss in time, `+toss` can be
+  run again. A new captain after the toss still gets a fresh toss, as before.
+- **Odd digits in a DM pick.** A character like `²` that looks like a digit could crash a match or count as
+  AFK. Now the bot answers "Only numbers from 0 to 6 count" and waits for a real pick. Digits from other
+  scripts that are real numbers (like `٣` = 3) are read as that number.
+- **Buying twice at once.** Sending `+buy` twice very fast could charge you twice for one item. Each
+  purchase now finishes before the next one starts.
+- **No accidental mass pings.** Nothing the bot sends can ping `@everyone`, `@here` or roles, even if a
+  player's name or team name contains them. Tournament announcements still ping the role set up for them.
+- **Team names** set with `+ctn` are stored as typed, without backslashes, and characters that break
+  formatting (`` ` * ~ | \ < > @ ``) are removed. Long names are cut to 32 characters.
+- **"1 wickets", "1 runs".** The match situation now says "1 wicket" and "1 run".
+- **Deleted match channel.** If a match's channel is deleted while the bot is offline, the match is now
+  closed as *abandoned* on the website instead of staying "live" for ever.
+- **Bot restart during a network problem.** A saved match is no longer thrown away because Discord
+  couldn't be reached for a moment at start-up. It is tried again on the next start.
+- **Bot removed from a server.** Running matches in that server are abandoned straight away; matches in
+  other servers carry on.
+- **Long-running bot memory.** Finished matches are no longer kept in memory for ever (see
+  `recent_matches_kept` below), and the save queue forgets finished matches.
+- **Faster saving.** The save queue waited by checking every few milliseconds; it now waits quietly. This
+  used a lot of CPU when many matches ran at once.
+
+### Website
+
+- `/api/health` (the setup check) now shows only `set` or `MISSING` for each setting, never part of the
+  database address, and no longer shows the server's Node version. Its database write test runs at most
+  once a minute.
+- The site can no longer be shown inside another site's frame.
+- `node dev-server.js` (local testing only) now serves only the site itself, never other files in the
+  folder, and only on this computer (`127.0.0.1`).
+
+### For server owners
+
+- New setting `recent_matches_kept` in `config.toml` → `[game]` (default `200`): how many finished
+  matches stay in memory so `+scorecard` works in their channel right after the result.
+- `requirements.txt` now asks for versions of `aiohttp`, `Pillow`, `h11`, `httpx` and `python-dotenv` with
+  known security fixes. Run `pip install -r requirements.txt` when you update.
+- Docs: the player guide's `+sub` line now says "that team's captain or the bot owner", as the bot does.
+
+---
+
 ## 2.5.0 — 2026-12-11
 
 ### New

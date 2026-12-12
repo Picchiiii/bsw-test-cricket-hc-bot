@@ -18,6 +18,11 @@ _GAME_DEFAULTS = {
     "min_days": 1,
     "max_days": 5,
     "lobby_ttl_minutes": 60,
+    # finished matches kept in memory so +scorecard etc. work right after the result (oldest dropped first)
+    "recent_matches_kept": 200,
+    # +talk / /talk (a captain messages their players in action): seconds between two messages, longest message
+    "talk_cooldown_seconds": 10,
+    "talk_max_chars": 500,
     "last_man_bats": False,
     # ── multiplayer mode (+create multi): two batters at the crease ──
     # last_man_bats for multiplayer matches: false = the innings ends when one batter is left (nobody to bat
@@ -215,10 +220,10 @@ def _load() -> Config:
     database.update(raw.get("database", {}))
     owners = []
     for part in str(os.getenv("OWNER_IDS") or "").replace(";", ",").split(","):
-        if part.strip().isdigit():
+        if part.strip().isdecimal():
             owners.append(int(part.strip()))
     for value in raw.get("owner_ids", []) or []:
-        if str(value).strip().isdigit() and int(value) not in owners:
+        if str(value).strip().isdecimal() and int(value) not in owners:
             owners.append(int(value))
 
     return Config(

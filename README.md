@@ -9,7 +9,7 @@ and **owner-controlled economy**, and a website with live scores, tournament pag
 
 | Area | What it does | Read more |
 |---|---|---|
-| Matches | Lobby → toss → four innings over several days, saved after every ball | `docs/PLAYER_GUIDE.md` |
+| Matches | Lobby → toss → four innings over several days, saved as play goes on | `docs/PLAYER_GUIDE.md` |
 | **Multiplayer mode** | `+create multi`: two batters bat together; odd runs and the end of an over swap the strike; the non-striker gets a DM every ball; partnerships; classic and multiplayer stats and leaderboards | `docs/PLAYER_GUIDE.md` §4a |
 | **Reps, subs & CPUs** | Representatives (R) with a run cap (default 30) who can't bowl; substitutes from the squad (bench / tournament roster), even mid-match; CPU players for friendlies | `docs/PLAYER_GUIDE.md` §5a–5c |
 | **Match sheet** | `match_<id>.json` with all public match data, posted after every result (`+matchsheet`) | `docs/MATCH_SHEET.md` |

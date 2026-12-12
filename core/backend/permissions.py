@@ -9,6 +9,15 @@ def is_captain(mi, user) -> bool:
     return user == mi.teamA_captain or user == mi.teamB_captain
 
 
+def captain_side(mi, user) -> str | None:
+    """"A" or "B" if this user captains that team, else None."""
+    for side in ("A", "B"):
+        cap = mi.captain(side)
+        if cap is not None and user is not None and cap.id == user.id:
+            return side
+    return None
+
+
 def can_control(mi, user) -> bool:
     """Host or either captain (start play after the squad check, etc.)."""
     return is_host(mi, user) or is_captain(mi, user)

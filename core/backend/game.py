@@ -296,13 +296,14 @@ class Game:
             need = mi.target - mi.score
             if need <= 0:
                 return f"{bat_name} have reached the target!"
-            return f"{bat_name} need {need} more runs to win, with {wkts_left} wickets remaining."
+            return (f"{bat_name} need {need} more {_plural(need, 'run')} to win, with {wkts_left} "
+                    f"{_plural(wkts_left, 'wicket')} remaining.")
         # innings 2 and 3: lead / trail on match aggregate
         lead = mi.team_totals(batting) + mi.score - mi.team_totals(bowling)
         if lead > 0:
-            text = f"{bat_name} lead by {lead} runs."
+            text = f"{bat_name} lead by {lead} {_plural(lead, 'run')}."
         elif lead < 0:
-            text = f"{bat_name} trail by {abs(lead)} runs."
+            text = f"{bat_name} trail by {abs(lead)} {_plural(abs(lead), 'run')}."
         else:
             text = "The scores are level."
         if mi.innings == 2:
@@ -310,7 +311,7 @@ class Game:
             if fo:
                 text += f" | {left} more to avoid the follow-on"
         if lead < 0 or mi.innings == 3:
-            text += f" | {wkts_left} wickets remaining."
+            text += f" | {wkts_left} {_plural(wkts_left, 'wicket')} remaining."
         return text
 
     def follow_on_check(self):
@@ -521,8 +522,8 @@ class Game:
             return
         await self.queue_on_deck()
 
-        mi.scorecard_message = None        # keep the previous innings' last scoreboard; start a new one
-        await self.refresh_scorecard(resend=True)
+        # a new scoreboard for this innings: the previous innings' last one stays as a record, without buttons
+        await self.refresh_scorecard(resend=True, keep_old=True)
         self.persist(force=True)
 
         while True:
@@ -576,6 +577,12 @@ class Game:
         mi.innings_declared = False   # reset for the next innings
         mi.phase = "break"
         await self.announce_innings_end(innings_no)
+        card = mi.innings_scorecards.get(innings_no, {})
+        await self.dm_in_play(
+            f"🏁 Innings {innings_no} is over — {self.innings_end_reason(innings_no)}",
+            f"**{card.get('team_name', '')}** {card.get('runs', 0)}/{card.get('wickets', 0)}"
+            f"{' d' if card.get('declared') else ''} ({card.get('overs', '0.0')}). You don't need to pick anything "
+            f"now — follow the match in {mi.channel.mention}.")
         await self.persist_now()
 
     async def announce_innings_start(self, innings_no: int):
@@ -597,7 +604,7 @@ class Game:
         e.set_footer(text=theme.footer_text("Captains: pick your openers below"))
         await self.send(embed=e)
 
-    async def announce_innings_end(self, innings_no: int):
+    def innings_end_reason(self, innings_no: int) -> str:
         mi = self.mi
         card = mi.innings_scorecards.get(innings_no, {})
         how = "declared" if card.get("declared") else ("all out" if card.get("all_out") else "innings closed")
@@ -605,6 +612,12 @@ class Game:
             how = "target chased"
         if mi.result and mi.result.get("reason") == "days_exhausted":
             how = "stumps on the final day"
+        return how
+
+    async def announce_innings_end(self, innings_no: int):
+        mi = self.mi
+        card = mi.innings_scorecards.get(innings_no, {})
+        how = self.innings_end_reason(innings_no)
         e = discord.Embed(
             title=f"Innings {innings_no} over — {card.get('team_name', '')}",
             description=f"# {card.get('runs', 0)}/{card.get('wickets', 0)}{' d' if card.get('declared') else ''} "
@@ -637,7 +650,24 @@ class Game:
         mi = self.mi
         return (mi.innings, mi.score, mi.wickets, mi.overs, mi.balls_this_over)
 
-    async def refresh_scorecard(self, resend: bool = False):
+    async def retire_scoreboard(self, message, view, delete: bool):
+        """A newer scoreboard was sent: the old one's buttons stop working and are removed (they are on the new
+        one). With delete=True the old message is then deleted."""
+        if view is not None:
+            view.stop()
+        if message is None:
+            return
+        try:
+            await message.edit(view=None)
+        except Exception:
+            pass
+        if delete:
+            try:
+                await message.delete()
+            except Exception:
+                pass
+
+    async def refresh_scorecard(self, resend: bool = False, keep_old: bool = False):
         """Update the live scoreboard.
 
         It is edited in place after every ball. When the score has changed and at least
@@ -655,15 +685,17 @@ class Game:
                 return
             except discord.HTTPException:
                 pass
-        old = mi.scorecard_message
-        mi.scorecard_message = await self.send(embed=embed, view=self.live_view())
+        old, old_view = mi.scorecard_message, getattr(mi, "scorecard_view", None)
+        view = self.live_view()
+        new = await self.send(embed=embed, view=view)
+        if new is None:
+            view.stop()
+            return
+        mi.scorecard_message, mi.scorecard_view = new, view
         mi.scoreboard_sig = sig
         mi.scoreboard_sent_at = now
-        if old is not None and mi.scorecard_message is not None and old is not mi.scorecard_message:
-            try:
-                await old.delete()
-            except Exception:
-                pass
+        if old is not None and old is not new:
+            await self.retire_scoreboard(old, old_view, delete=not keep_old)
 
     async def snapshot_innings(self, innings_no: int):
         """Write the closed-book history for this innings (spec §5.2, fixes B2)."""
@@ -908,6 +940,10 @@ class Game:
         from core.backend.views.stumps_view import StumpsView
         mi = self.mi
         mi.stumps_called = True
+        await self.dm_in_play(
+            f"🌙 Stumps — end of Day {mi.crr_day}",
+            f"Play is over for today at **{mi.score}/{mi.wickets}**. Day {mi.crr_day + 1} starts when the host or a "
+            f"captain restarts it in {mi.channel.mention}; you'll get a DM when it's your turn again.", theme.GREY)
         e = discord.Embed(
             title=f"🌙 Stumps — End of Day {mi.crr_day}",
             description=f"{self.compute_scorecard()}",
@@ -1071,7 +1107,10 @@ class Game:
             mi.curr_batsman = mi.member(next(iter(eligible)))
         else:
             mi.curr_batsman = mi.nxt_batsman
-        mi.zeros_by_batsman = 0   # FIX (B7): fresh batter gets a fresh dot-ball count
+        if not mi.is_multi:
+            mi.zeros_by_batsman = 0   # FIX (B7): fresh batter gets a fresh dot-ball count
+        # multiplayer: the dots are counted for the over (both batters together), so a new batter carries on
+        # with the over's count
         mi.nxt_batsman = None
         mi.current_batter_stats = fresh_batter_stats()
         if mi.curr_batsman.id not in mi.batting_order:
@@ -1163,14 +1202,15 @@ class Game:
 
     # ------------------------------------------------------------ multiplayer: strike and partnerships
     def swap_strike(self) -> bool:
-        """Multiplayer: the batters change ends (odd runs, end of an over). Each keeps their own dots and
-        DM timeline. False when there is nobody at the other end."""
+        """Multiplayer: the batters change ends (odd runs, end of an over). Each keeps their own DM timeline.
+        The dot count stays: in multiplayer it belongs to the over (4 dots between both batters, the 5th is
+        out), so rotating the strike can't give a batter a fresh four. False when there is nobody at the
+        other end."""
         mi = self.mi
         if not mi.is_multi or mi.non_striker is None or mi.curr_batsman is None:
             return False
         mi.curr_batsman, mi.non_striker = mi.non_striker, mi.curr_batsman
         mi.current_batter_stats, mi.non_striker_stats = mi.non_striker_stats, mi.current_batter_stats
-        mi.zeros_by_batsman, mi.non_striker_zeros = mi.non_striker_zeros, mi.zeros_by_batsman
         return True
 
     def close_partnership(self):
@@ -1206,8 +1246,7 @@ class Game:
             return False
         mi.curr_batsman = mi.non_striker
         mi.current_batter_stats = mi.non_striker_stats
-        mi.zeros_by_batsman = mi.non_striker_zeros
-        mi.non_striker = None
+        mi.non_striker = None   # the over's dot count carries on (zeros_by_batsman)
         mi.non_striker_stats = fresh_batter_stats()
         mi.non_striker_zeros = 0
         mi.partnership = {"runs": 0, "balls": 0}
@@ -1275,6 +1314,23 @@ class Game:
                                 f"so you can play your balls.")
             return None
 
+    async def dm_in_play(self, title: str, text: str, color=None, also=()):
+        """Tell the players in action (the batters in, not out, and the bowler) by DM that their part of play has
+        stopped: innings over, stumps, abandoned. `also` adds players (e.g. a bowler just taken off)."""
+        mi = self.mi
+        people = []
+        for p in list(mi.at_crease()) + [mi.curr_bowler] + list(also):
+            if p is None or p in people or is_cpu(p):
+                continue
+            row = self.row(p) or {}
+            if p in mi.at_crease() and row.get("is_out"):
+                continue        # an out batter has had their dismissal DM already
+            people.append(p)
+        e = discord.Embed(title=title, description=text, color=color or theme.BLUE)
+        e.set_footer(text=f"{mi.team_name('A')} v {mi.team_name('B')} • #{getattr(mi.channel, 'name', '')}")
+        for p in people:
+            await self.safe_dm(p, embed=e)
+
     async def countdown(self, messages, duration=30, interval=5):
         """Edits the prompts twice (half-time and 5s left) instead of every 5s — spec §11.1."""
         marks = sorted({m for m in (duration // 2, 5) if 0 < m < duration}, reverse=True)
@@ -1318,7 +1374,9 @@ class Game:
         else:
             title = f"{theme.BAT} Your turn to Bat!" if mi.current_batter_stats["balls"] == 0 else f"{theme.BAT} Bat"
             opp = mi.curr_bowler.name
-            tip = f"Pick **0-6**. Dots this over: **{mi.zeros_by_batsman}/4** (a 5th dot is out)."
+            tip = (f"Pick **0-6**. Dots this over (both batters): **{mi.zeros_by_batsman}/4** (a 5th dot is out)."
+                   if mi.is_multi else
+                   f"Pick **0-6**. Dots this over: **{mi.zeros_by_batsman}/4** (a 5th dot is out).")
             cap = self.rep_cap_for(mi.curr_batsman)
             if cap:
                 runs = (self.row(mi.curr_batsman) or {}).get("runs", 0)
@@ -1460,7 +1518,7 @@ class Game:
         early = waiter.prompt_sent(getattr(message, "created_at", None))
         if early is not None:
             waiter.close()
-            return int(early.content.strip()), early
+            return _PickWaiter.pick_value(early), early
 
         msg_task = waiter.task
         int_task = asyncio.create_task(mi.interrupt.wait())
@@ -1473,7 +1531,7 @@ class Game:
                     t.cancel()
         if msg_task in done and not msg_task.cancelled() and msg_task.exception() is None:
             msg = msg_task.result()
-            return int(msg.content.strip()), msg
+            return _PickWaiter.pick_value(msg), msg
         if int_task in done:
             return INTERRUPTED, None
         return None, None
@@ -1492,8 +1550,13 @@ class Game:
 
     async def resolve_ball(self, bat_response, bowl_response):
         mi = self.mi
-        if bowl_response == 0:  ## The Bowler cannot choose 0, as it is considered a No Ball. The batting team will get a free run and the ball will be replayed.
-            await self.handle_noball(bat_response)
+        if bowl_response == 0:  ## The Bowler cannot choose 0, as it is considered a No Ball: +1 run, plus the batter's number, and the ball is replayed.
+            credited = await self.handle_noball(bat_response)
+            if credited:
+                await self.check_rep_cap()
+            if credited % 2 == 1 and self.swap_strike():
+                # multiplayer: odd runs off the bat on a no-ball, the batters have crossed
+                self._commentary(f"Strike changes: {mi.curr_batsman.name} is on strike.")
         elif bat_response == bowl_response:
             await self.handle_dismissal(bat_response, bowl_response)
         elif bat_response == 0:
@@ -1712,7 +1775,8 @@ class Game:
             mi.batting_order.append(sub.id)
             rows[sub.id]["batted"] = True
             mi.current_batter_stats = fresh_batter_stats()
-            mi.zeros_by_batsman = 0
+            if not mi.is_multi:
+                mi.zeros_by_batsman = 0   # multiplayer: the over's dot count carries on
         if mi.non_striker == out:
             out_row = rows.get(out.id)
             if out_row is not None and not out_row["is_out"]:
@@ -2058,43 +2122,86 @@ class Game:
         if not ban:
             mi.afk_players.remove(player)
         await self.send(f"{theme.BALL} {mi.curr_bowler.mention} will finish the over.")
+        if not is_cpu(player):
+            await self.safe_dm(player, embed=discord.Embed(
+                title="🔁 Your over is over",
+                description=(f"You've been taken off: **{mi.curr_bowler.name}** will finish the over"
+                             + (" and you can't bowl again this innings." if ban else ".")
+                             + f" See {mi.channel.mention}."),
+                color=theme.GOLD))
         await self.next_bowler()
 
-    async def handle_noball(self, bat_response=None):
+    async def handle_noball(self, bat_response=None) -> int:
+        """The bowler picked 0: +1 run (an extra), plus the batter's number off the bat (credited to the batter,
+        conceded by the bowler; no ball faced). The ball is replayed. Returns the runs off the bat."""
         mi = self.mi
+        bat_runs = self.capped_runs(int(bat_response or 0))   # reps can't score past their cap
+        total = 1 + bat_runs
         mi.log_ball(bat_response, 0, "NB")
-        self.add_partnership(1, ball=False)
-        mi.score += 1
+        self.add_partnership(total, ball=False)
+        mi.score += total
         mi.extras += 1
-        mi.over_runs += 1
+        mi.over_runs += total
         mi.no_balls_this_over += 1
-        mi.current_bowler_stats["runs_given"] += 1
+        mi.current_bowler_stats["runs_given"] += total
         mi.current_bowler_stats["over_timeline"].append("NB")
         mi.current_bowler_stats["last_action"] = "NB"
         bowler_row = self.row(mi.curr_bowler)
-        bowler_row["runs_given"] += 1
+        bowler_row["runs_given"] += total
         bowler_row["no_balls"] = bowler_row.get("no_balls", 0) + 1
+        bat_row = self.row(mi.curr_batsman)
+        before = bat_row["runs"] if bat_row is not None else 0
+        if bat_runs:
+            mi.current_batter_stats["runs"] += bat_runs
+            if bat_row is not None:
+                bat_row["runs"] += bat_runs
+                if bat_runs == 4:
+                    bat_row["fours"] += 1
+                elif bat_runs == 6:
+                    bat_row["sixes"] += 1
         self.add_timeline_entry("NB")
-        self._commentary(f"{mi.curr_bowler.name} bowls a NO BALL. +1 run, ball replayed.")
+        off_bat = f" and {bat_runs} off the bat" if bat_runs else ""
+        self._commentary(f"{mi.curr_bowler.name} bowls a NO BALL. +1{off_bat}, ball replayed.")
         embed = discord.Embed(
             title="No Ball!",
-            description=f"**{mi.curr_bowler.name}** bowled a 0. The ball is considered a No Ball. **+1 run**.",
+            description=(f"**{mi.curr_bowler.name}** bowled a 0. The ball is considered a No Ball. **+1 run**"
+                         + (f", plus **{bat_runs}** off the bat to **{mi.curr_batsman.name}** (**{total}** in all)."
+                            if bat_runs else ".")),
             color=theme.GOLD
         )
         embed.set_footer(text=f"Over {mi.overs}.{mi.balls_this_over} | The ball will be replayed again.")
         await self.safe_dm(mi.curr_batsman, embed=discord.Embed(
-            description=f"**{mi.curr_bowler.name} bowled a No Ball. The Ball will be replayed again.**", color=theme.GOLD))
+            description=(f"**{mi.curr_bowler.name} bowled a No Ball.** +1"
+                         + (f", and your **{bat_runs}** counts" if bat_runs else "")
+                         + ". **The ball will be replayed again.**"), color=theme.GOLD))
         await self.safe_dm(mi.curr_bowler, embed=discord.Embed(
-            description="**You bowled a No Ball by putting 0. The Ball will be replayed again.**", color=theme.GOLD))
-        await self.dm_partner(f"**{mi.curr_bowler.name}** bowled a **No Ball** to {mi.curr_batsman.name}: +1 run, "
-                              f"and the ball is bowled again.", theme.GOLD)
+            description=(f"**You bowled a No Ball by putting 0.** That's **{total}** run{'s' if total != 1 else ''}"
+                         + (f" (+1 and the batter's {bat_runs})" if bat_runs else "")
+                         + ". **The ball will be replayed again.**"), color=theme.GOLD))
+        await self.dm_partner(f"**{mi.curr_bowler.name}** bowled a **No Ball** to {mi.curr_batsman.name}: +1 run"
+                              + (f" and {bat_runs} off the bat" if bat_runs else "")
+                              + ", and the ball is bowled again.", theme.GOLD)
         await self.send(embed=embed)
+        if bat_row is not None:
+            await self._milestone(bat_row, before)
 
         limit = mi.match_settings.get('max_no_balls_per_over', 0)
         if limit and mi.no_balls_this_over >= limit:
             await self.replace_afk_bowler(
                 mi.curr_bowler, ban=False,
                 reason=f"{mi.curr_bowler.mention} has bowled too many no-balls this over — a new bowler must be chosen.")
+        return bat_runs
+
+    async def _milestone(self, bat_row, before: int):
+        """Announce a fifty or hundred the batter has just reached."""
+        mi = self.mi
+        for mark, key, label in ((100, "hundred", "💯 HUNDRED!"), (50, "fifty", "🎉 FIFTY!")):
+            if before < mark <= bat_row["runs"] and not bat_row.get(key):
+                bat_row[key] = True
+                await self.send(embed=theme.embed(
+                    label, f"**{mi.curr_batsman.name}** reaches **{bat_row['runs']}** off {bat_row['balls']} balls!",
+                    theme.GOLD))
+                break
 
     def add_timeline_entry(self, entry):
         """Append to the rolling timeline (11 lines x 12). Oldest entries scroll off in order."""
@@ -2143,13 +2250,7 @@ class Game:
         word = {0: "no run", 4: "FOUR!", 6: "SIX!"}.get(runs, f"{runs} run{'s' if runs != 1 else ''}")
         self._commentary(f"{mi.curr_bowler.name} to {mi.curr_batsman.name}: {word}")
 
-        for mark, key, label in ((100, "hundred", "💯 HUNDRED!"), (50, "fifty", "🎉 FIFTY!")):
-            if before < mark <= bat_row["runs"] and not bat_row.get(key):
-                bat_row[key] = True
-                await self.send(embed=theme.embed(
-                    label, f"**{mi.curr_batsman.name}** reaches **{bat_row['runs']}** off {bat_row['balls']} balls!",
-                    theme.GOLD))
-                break
+        await self._milestone(bat_row, before)
         return runs
 
     async def complete_over(self, live: bool = True):
@@ -2204,6 +2305,16 @@ class Game:
         left_today = max(0, mi.overs_per_day - mi.overs_in_the_day)
         embed.set_footer(text=theme.footer_text(f"Overs left today: {left_today} | Day {mi.crr_day}"))
         await self.send(content=mi.curr_bowler.mention, embed=embed)
+        # the bowler who just finished: their over is done (after the channel post, so the channel order is unchanged)
+        if bowler is not None and not is_cpu(bowler):
+            e = discord.Embed(
+                title=f"✅ Over {over_no} done — your over is complete",
+                description=(f"{over_summary}. Your figures: **{bowl_row.get('wickets', 0)}-{bowl_row.get('runs_given', 0)}** "
+                             f"({theme.overs_str(bowl_row.get('balls_given', 0))}). You can't bowl the next over: "
+                             f"**{mi.curr_bowler.name}** bowls it. Rest until you're picked again."),
+                color=theme.BLUE)
+            e.add_field(name="Your over", value=theme.truncate(self.format_last_over()) or "—", inline=False)
+            await self.safe_dm(bowler, embed=e)
 
     # ------------------------------------------------------------ result
     def result_text(self) -> str:
@@ -2371,6 +2482,9 @@ class Game:
         for v in list(mi.pending_views.values()):
             v.stop()
         await self.send(embed=theme.embed("Match abandoned 🍂", "This match was abandoned. No stats or coins were recorded.", theme.GREY))
+        if mi.innings and mi.phase == "finished":
+            await self.dm_in_play("🍂 Match abandoned", "This match was abandoned, so play has stopped. You don't need to "
+                                  "pick anything. No stats or coins were recorded.", theme.GREY)
         mgr = getattr(self.bot, "tournaments", None)
         if mgr is not None and getattr(mi, "tournament", None):
             await mgr.on_match_abandoned(mi)       # the fixture goes back to "to be played"
@@ -2382,13 +2496,22 @@ class Game:
             del self.bot.active_matches[mi.channel.id]
         if not hasattr(self.bot, "recent_matches"):
             self.bot.recent_matches = {}
+        self.bot.recent_matches.pop(mi.channel.id, None)
         self.bot.recent_matches[mi.channel.id] = mi   # lets `scorecard` work right after the result
+        keep = max(1, int(config.game.get("recent_matches_kept", 200)))
+        while len(self.bot.recent_matches) > keep:    # oldest first: memory stays bounded
+            self.bot.recent_matches.pop(next(iter(self.bot.recent_matches)))
         store = getattr(self.bot, "store", None)
         if store is not None and delete_state:
             try:
                 await store.finish(mi)
             except Exception:
                 logger.exception("failed to finalise match storage")
+
+
+def _plural(n: int, word: str) -> str:
+    """'run'/'runs', 'wicket'/'wickets' for a count."""
+    return word if n == 1 else word + "s"
 
 
 class _PickWaiter:
@@ -2406,9 +2529,20 @@ class _PickWaiter:
         self.task = asyncio.create_task(game.bot.wait_for("message", check=self.check))
 
     def _is_pick(self, m) -> bool:
+        """Any all-digit DM from this player is a pick attempt (valid or not)."""
         if m.author.id != self.player.id or m.guild is not None:
             return False
         return (m.content or "").strip().isdigit()
+
+    @staticmethod
+    def pick_value(m) -> int | None:
+        """The 0-6 pick in a message, or None. str.isdigit() is also true for characters int() can't read
+        (superscripts such as '²', circled digits), so only isdecimal() text is converted."""
+        text = (m.content or "").strip()
+        if not text.isdecimal():
+            return None
+        value = int(text)
+        return value if value <= 6 else None
 
     def check(self, m) -> bool:
         if not self._is_pick(m):
@@ -2418,7 +2552,7 @@ class _PickWaiter:
             return False
         if self.prompt_at is not None and m.created_at < self.prompt_at:
             return False
-        if int(m.content.strip()) > 6:
+        if self.pick_value(m) is None:
             asyncio.create_task(self.game._reject(m))
             return False
         return True
@@ -2430,7 +2564,7 @@ class _PickWaiter:
         for m in self.early:
             if created_at is not None and m.created_at < created_at:
                 continue
-            if int(m.content.strip()) > 6:
+            if self.pick_value(m) is None:
                 asyncio.create_task(self.game._reject(m))
                 continue
             return m

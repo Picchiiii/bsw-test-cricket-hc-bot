@@ -50,7 +50,8 @@ every command.
    and make a new one.
 3. **Numbers and switches go in `config.toml`**, each with a default in `core/config.py` and a comment
    saying what it does. Don't hard-code timeouts, limits or amounts.
-4. **Never lose a running match.** A match is saved after every ball (`core/backend/persistence.py`) and
+4. **Never lose a running match.** A save is scheduled after every ball (`core/backend/persistence.py` writes at most once a second per
+   match, the newest state wins) and
    restored on start-up. A new field on `MatchInstance` that must survive a restart has to be added to the
    saved state, and old saved states without it must still load.
 5. **Database changes are additive.** Add new tables with `CREATE TABLE IF NOT EXISTS` in `schemas.sql`.

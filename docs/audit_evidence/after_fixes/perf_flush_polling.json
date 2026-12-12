@@ -1,0 +1,8 @@
+{
+  "flush_calls": 32,
+  "wait_ms_median": 5.7,
+  "wait_ms_max": 29.6,
+  "poll_iterations_median": 4.0,
+  "poll_iterations_max": 131,
+  "polls_per_second_while_waiting": 1541.0
+}

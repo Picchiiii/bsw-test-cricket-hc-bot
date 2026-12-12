@@ -1,0 +1,67 @@
+balls 326
+         1548580 function calls (1466981 primitive calls) in 1.611 seconds
+
+   Ordered by: internal time
+   List reduced from 1422 to 22 due to restriction <22>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     73/5    0.166    0.002    0.000    0.000 {method 'encode' of 'ImagingEncoder' objects}
+3549/3476    0.128    0.000    0.154    0.000 {method 'render' of 'Font' objects}
+     3381    0.090    0.000    0.090    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\json\encoder.py:205(iterencode)
+      336    0.042    0.000    0.042    0.000 {built-in method PIL._imagingft.getfont}
+     6454    0.036    0.000    8.689    0.001 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\base_events.py:1909(_run_once)
+     6786    0.034    0.000    0.034    0.000 {built-in method _overlapped.GetQueuedCompletionStatus}
+3549/1347    0.031    0.000    0.013    0.000 {method 'draw_bitmap' of 'ImagingDraw' objects}
+      780    0.026    0.000    0.026    0.000 {method 'draw_rectangle' of 'ImagingDraw' objects}
+     1096    0.024    0.000    0.028    0.000 {method 'execute' of 'sqlite3.Connection' objects}
+       65    0.024    0.000    0.024    0.000 {built-in method _io.open_code}
+    15127    0.023    0.000    4.621    0.000 {method 'run' of '_contextvars.Context' objects}
+3605/3428    0.020    0.000    0.018    0.000 {built-in method PIL._imaging.fill}
+3549/1331    0.019    0.000    0.217    0.000 C:\Users\priya\AppData\Local\Temp\claude\s\460509531932\scratchpad\venv\Lib\site-packages\PIL\ImageDraw.py:531(text)
+92026/34852    0.019    0.000    0.032    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\json\encoder.py:334(_iterencode_dict)
+   147769    0.019    0.000    0.021    0.000 {built-in method builtins.isinstance}
+3549/1331    0.017    0.000    0.097    0.000 C:\Users\priya\AppData\Local\Temp\claude\s\460509531932\scratchpad\venv\Lib\site-packages\PIL\ImageDraw.py:584(draw_text)
+      971    0.017    0.000    0.017    0.000 {method 'getlength' of 'Font' objects}
+      547    0.017    0.000    0.020    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\instance.py:311(to_state)
+     28/2    0.015    0.001    0.015    0.008 C:\Users\priya\AppData\Local\Temp\claude\s\460509531932\scratchpad\venv\Lib\site-packages\PIL\Image.py:2593(save)
+    84601    0.014    0.000    0.014    0.000 {method 'get' of 'dict' objects}
+     6455    0.013    0.000    1.156    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\windows_events.py:761(_poll)
+14238/14237    0.013    0.000    0.025    0.000 C:\Users\priya\AppData\Local\Programs\Python\Python312\Lib\asyncio\base_events.py:814(_call_soon)
+
+
+
+         1548580 function calls (1466981 primitive calls) in 1.611 seconds
+
+   Ordered by: cumulative time
+   List reduced from 1422 to 434 due to restriction <'core[/\\\\]'>
+   List reduced from 434 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+      156    0.001    0.000    0.802    0.005 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\turso\db.py:231(do)
+     4231    0.002    0.000    0.664    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:418(run)
+     4034    0.004    0.000    0.559    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:499(play_innings)
+      784    0.007    0.000    0.326    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\turso\db.py:211(_run)
+      547    0.004    0.000    0.195    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\persistence.py:213(schedule)
+      547    0.004    0.000    0.190    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\persistence.py:172(_statements)
+      411    0.001    0.000    0.167    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:389(persist)
+     3415    0.004    0.000    0.158    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:1399(request_ball)
+       18    0.000    0.000    0.122    0.007 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:1614(squad_check)
+      477    0.003    0.000    0.101    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\persistence.py:187(_match_row)
+     1956    0.005    0.000    0.097    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:1358(get_players_response)
+      226    0.001    0.000    0.089    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:2317(finalise_result)
+      487    0.012    0.000    0.067    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\persistence.py:30(build_public)
+      804    0.002    0.000    0.054    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:641(refresh_scorecard)
+     1133    0.001    0.000    0.054    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:1494(resolve_ball)
+       10    0.000    0.000    0.051    0.005 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:2354(match_sheet_file)
+        1    0.000    0.000    0.047    0.047 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\init.py:187(load_commands)
+      336    0.000    0.000    0.046    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\ui\scorecard_image.py:84(font)
+       10    0.000    0.000    0.044    0.004 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\match_sheet.py:122(sheet_file)
+      402    0.007    0.000    0.043    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:134(generate_scorecard_embed)
+        1    0.000    0.000    0.042    0.042 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\load.py:1(<module>)
+       10    0.000    0.000    0.041    0.004 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\match_sheet.py:118(sheet_bytes)
+     2608    0.002    0.000    0.040    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:1269(safe_dm)
+      652    0.007    0.000    0.032    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:1311(_prompt_embed)
+     1304    0.003    0.000    0.030    0.000 C:\Users\priya\Downloads\bsw-tournament\bsw\BSW Hand Cricket Test Match Discord Bot\core\backend\game.py:1451(wait_for_response)
+
+
+

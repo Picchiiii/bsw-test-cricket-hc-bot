@@ -127,8 +127,10 @@ class _Loop:
 
 
 class Bot:
-    def __init__(self, command_prefix=None, intents=None, help_command=None, case_insensitive=False, owner_ids=None):
+    def __init__(self, command_prefix=None, intents=None, help_command=None, case_insensitive=False, owner_ids=None,
+                 allowed_mentions=None):
         self.command_prefix = command_prefix
+        self.allowed_mentions = allowed_mentions   # the bot-wide default, as in discord.py (checked by tests)
         self.intents = intents
         self.all_commands = {}
         self.commands_by_name = {}

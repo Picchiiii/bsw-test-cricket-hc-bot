@@ -54,7 +54,7 @@ async def resolve_person(mi, guild, text):
             return p
         if want and want in (_norm(p.name), _norm(getattr(p, "display_name", ""))):
             return p
-    if want.isdigit() and len(want) <= 2:
+    if want.isdecimal() and len(want) <= 2:
         for p in mi.players:
             if is_cpu(p) and p.id == int(want):
                 return p
@@ -351,7 +351,7 @@ def squad(bot: commands.Bot):
             t = _norm(a)
             if t in ("a", "b") and side is None:
                 side = t.upper()
-            elif t.isdigit():
+            elif t.isdecimal():
                 count = int(t)
         count = max(1, min(count, 11))
         added = []

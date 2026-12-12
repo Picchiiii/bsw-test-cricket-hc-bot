@@ -87,7 +87,7 @@ async def _team(db, t, ref, teams=None) -> dict:
 
 def _user(params: dict) -> tuple[str, str]:
     uid = str(params.get("user_id") or "").strip()
-    if not uid.isdigit():
+    if not uid.isdecimal():
         raise TournamentError("Pick a member (mention them or use their ID).")
     return uid, str(params.get("user_name") or f"User {uid}")
 

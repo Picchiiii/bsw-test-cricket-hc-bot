@@ -33,16 +33,20 @@ You have **30 seconds** (configurable). Nobody can see the other's pick.
 |---|---|---|
 | same number as the bowler | same number | **OUT** — the bowler takes the wicket |
 | any number | a different number (1–6) | the batter scores **their own number** (0 = dot ball) |
-| anything | **0** | **No ball** — +1 run to the batting side, the ball is bowled again, the batter can't be out |
+| anything | **0** | **No ball** — +1 run to the batting side **plus the batter's number** (e.g. bat 4 = +5, and the 4 is the batter's), the ball is bowled again, the batter can't be out. If the batter doesn't answer, it's only an AFK (no no-ball run) |
 
 **Five-dot rule:** a batter may play four 0s in an over. A **fifth 0 in the same over is out**
 (this is not a wicket for the bowler). A new batter always starts with a fresh count. The prompt
-shows your current dot count.
+shows your current dot count. In **multiplayer** the 4 dots are for the over, shared by both batters (§4a).
 
 After each ball both players get a DM with what the other picked, the over so far, the **match score
 and situation** (lead, deficit or target, overs left today). The prompt itself shows the score, both
 players' figures, this over and — if you've missed balls — your AFK count.
 Only numbers **0–6 typed in DMs** count; anything else is ignored, and numbers above 6 get a ❌.
+
+You also get a DM when your part of play stops: the bowler when **their over is done** (or they are taken
+off mid-over), and the batters and bowler in action when the **innings ends** (all out, declared, target
+chased…), at **stumps** and if the match is **abandoned**.
 
 ---
 
@@ -59,7 +63,7 @@ Only numbers **0–6 typed in DMs** count; anything else is ignored, and numbers
 * If the bowling captain doesn't pick in time, the next bowler in rotation bowls, so the game never stalls.
 * The live **scoreboard** in the channel updates after every ball: score, run rate, lead/target,
   current batter & bowler, this over, timeline, fall of wickets, overs left today. When the score
-  changes it is **re-sent at the bottom of the chat** (the old one is deleted) at most every **20 seconds**
+  changes it is **re-sent at the bottom of the chat** (the old one's buttons are removed and it is deleted) at most every **20 seconds**
   (`scoreboard_resend_seconds`), so it never scrolls away. It has a **Match page** button that opens the
   match on the website, and **Bat** and **Bowl** buttons: they show the last 6 inputs of the batter (or
   bowler) in now, ball by ball: what they picked, what the other player picked and what happened, with
@@ -130,7 +134,9 @@ shows both modes. Every rule is the classic one, except:
   over, so the same batter faces the first ball of the next over.
 * The non-striker gets a DM after **every ball**: what happened, their partner's score and whether they face next.
 * When a batter is out, the new batter comes in **on strike**.
-* Each batter has their own dot count for the over (a 5th dot is out, as always).
+* **Dots are shared: 4 per over for both batters together.** The 5th dot in the over is out, whoever plays
+  it, and a new batter carries on with the over's count. Example: A plays 2 dots, takes a single, then B
+  plays 2 dots. That's 4 for the over, so B's next dot is out. The count starts again at 0 each over.
 * **The last batter.** By default (`last_man_bats` = 0) the innings ends when one batter is left: they have
   nobody to bat with. The host can change it before the start with `+settings last_man_bats 1`; then the
   last batter bats on **alone** and faces every ball.
@@ -264,12 +270,12 @@ format is described in `docs/MATCH_SHEET.md`.
 | `+setrep [player] [on\|off]` | Show the rep rules, or mark/unmark a rep in the lobby | host |
 | `+ab [A\|B] [n]` / `+rb <Bot n\|all>` | Add / remove bot players Bot 1, Bot 2 … (friendlies, lobby) | host |
 | `+leave` / `+l` | Leave before the start (host and captains must hand over first) | player |
-| `+players` / `+pl` | Lobby card and teams; **during a match**: scores, situation, squads, every setting and the match link | anyone |
+| `+players` / `+pl` | Lobby card and teams, **with the lobby buttons** (Join, Leave, Lock, Toss, Start…; only the newest card keeps them); **during a match**: scores, situation, squads, every setting and the match link | anyone |
 | `+so <10-90>` | Overs per day | host |
 | `+sd <1-5>` | Number of days | host |
-| `+ctn <A\|B> <name>` | Rename a team | host |
+| `+ctn <A\|B> <name>` | Rename a team (a captain: only their own, and can leave out the letter: `+ctn Lions`) | host, or a captain for their team |
 | `+cc <A\|B> @user` | Change a captain (must be in that team) | host or that captain |
-| `+swap @a @b` | Swap two players between teams | host |
+| `+swap @a @b` / `+swap 1 5` | Swap two players between teams, by mention or by their numbers in the lobby list (`+swap 1 5` = 1st of Team A with 5th of Team B) | host |
 | `+kick @user` | Remove a player | host, or a captain for their own team |
 | `+ll` / `+ul` | Lock / unlock the lobby (or the **Lock** button on the lobby card) | host |
 | `+ch @user` | Hand over host | host |
@@ -298,12 +304,13 @@ Advanced settings: `innings_overs`, `follow_on_pct`, `min_declare_overs`, `ball_
 | `+required` / `+req` | Runs needed, wickets left, overs left today and in the match | anyone |
 | `+strike` / `+crease` | Who is batting (and on strike, in multiplayer), who is bowling, dots this over | anyone |
 | `+partnership [innings]` / `+pship` | Multiplayer: every partnership of the innings | anyone |
+| `+talk <message>` / `/talk` | DM your own players in action: your batter(s) when you bat, your bowler when you bowl. The channel only sees that you sent a message; `/talk`'s reply only you see. Once every 10 s | captain |
 | `+score` | Re-post the live scoreboard | anyone |
 | `+web` / `+website` | The website link of this match (or of the match you are playing in) | anyone |
 | `+scorecard [innings]` / `+sc` | Full batting & bowling card (menu to switch innings); `+sc <match id>` for an old match | anyone |
 | `+instance` / `+i` | Match details | anyone |
 | `+show <field>` | One detail: teams, captains, overs, days, score, target, settings… | anyone |
-| `+sub <out> <in> [rep]` | Substitute a player mid-match (§5b) | host or that team's captain |
+| `+sub <out> <in> [rep]` | Substitute a player mid-match (§5b) | that team's captain or the bot owner |
 | `+matchsheet [match id]` / `+sheet` | Download the public JSON match sheet | anyone |
 
 ### Stats
@@ -388,7 +395,7 @@ How a rating is worked out (the same in both tables):
 
 ## 7. Restarts
 
-Matches are saved after every ball. If the bot restarts:
+Matches are saved as play goes on (at most about a second behind the last ball). If the bot restarts:
 * lobbies come back with a new Join button;
 * matches in play come back **paused** — the host or a captain types `+resume`;
 * matches at stumps come back with the **Start next day** button.

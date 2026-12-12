@@ -49,10 +49,10 @@ doc.p("When it's your turn, the bot sends you a DM with the situation. **Type on
 doc.table(["Batter picks", "Bowler picks", "What happens"], [
   ["The same number as the bowler", "The same number", "**OUT.** The bowler takes the wicket."],
   ["Any number", "A different number from 1 to 6", "The batter scores **their own number**. 0 is a dot ball."],
-  ["Anything", "**0**", "**No-ball.** 1 run to the batting side, the ball is bowled again, and the batter can't be out."],
+  ["Anything", "**0**", "**No-ball.** 1 run to the batting side plus the batter's number (theirs to keep), the ball is bowled again, and the batter can't be out. If the batter doesn't answer, it's only an AFK."],
 ], [3, 3, 5]);
 doc.h2("The five-dot rule");
-doc.p("A batter may play four 0s in one over. A **fifth 0 in the same over is out**. This isn't a wicket for the bowler. A new batter always starts with a fresh count, and your prompt shows how many dots you have.");
+doc.p("A batter may play four 0s in one over. A **fifth 0 in the same over is out**. This isn't a wicket for the bowler. A new batter always starts with a fresh count, and your prompt shows how many dots you have. In multiplayer the four dots are for the over, shared by both batters.");
 doc.h2("What the DMs show you");
 doc.bullets([
   "**The prompt:** the score, the situation (lead, deficit or target, overs left today), both players' figures, this over so far, and a warning if you have missed balls.",
@@ -89,6 +89,7 @@ doc.bullets([
   "The batter **on strike** picks a number in DMs as usual. The other batter is the **non-striker** and waits at the other end.",
   "An **odd number of runs** (1, 3 or 5) swaps the strike. Strike also swaps at the **end of every over**.",
   "A **new batter** comes in on strike after a wicket.",
+  "**Dots are shared:** 4 dots per over for both batters together. The 5th dot in the over is out, whoever plays it, and a new batter carries on with the over's count.",
   "Both batters get DMs: the non-striker sees what happens on every ball (titled **\"At the other end\"**).",
   "Each team needs **at least 2 players**. The host can switch an open lobby with `+mode multi` or `+mode classic`.",
   "The last-batter rule also applies. In multiplayer it is **off by default** (the innings ends when only one batter is left); the host can turn it on with `+settings last_man_bats 1`, and then the last batter bats on alone.",
@@ -358,7 +359,7 @@ doc.table(["Word", "Meaning"], [
   ["Day / stumps", "Play is split into days of a set number of overs. Stumps is the end of a day."],
   ["Declare", "The batting captain ends their innings early."],
   ["Follow-on", "A team far behind is made to bat again straight away."],
-  ["No-ball", "The bowler picked 0: one run, the ball is bowled again, no wicket possible."],
+  ["No-ball", "The bowler picked 0: one run plus the batter's number, the ball is bowled again, no wicket possible."],
   ["Multiplayer", "A mode with two batters at the crease; odd runs and the end of an over swap the strike."],
   ["Striker / non-striker", "The batter who picks the number / the batter waiting at the other end."],
   ["Partnership", "Runs two batters add together before one of them is out."],

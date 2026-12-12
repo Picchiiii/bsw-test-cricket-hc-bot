@@ -11,6 +11,12 @@ def allowed_installs(**kwargs):
     return deco
 
 
+def guild_only():
+    def deco(func):
+        return func
+    return deco
+
+
 def describe(**kwargs):
     def deco(func):
         return func

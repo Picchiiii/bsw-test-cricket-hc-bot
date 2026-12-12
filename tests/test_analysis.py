@@ -62,7 +62,8 @@ def test_analyse_finds_a_favourite_number_repeats_and_follow_ups():
     bowl = [[1, 3, 3, "W"], [1, 0, 2, "NB"], [1, 4, 0, "W"], [1, 5, 1, "1"]] * 4
     b = an.analyse([bowl], "bowl")
     assert b["outs"] == 4 and b["outs_on"] == {1: 0, 2: 0, 3: 4, 4: 0, 5: 0, 6: 0, 0: 0}
-    assert b["no_balls"] == 4 and b["runs"] == 4 + 4
+    # each no-ball costs 1 plus the batter's number (2 here) since 2.6.0; the four "1"s add 4
+    assert b["no_balls"] == 4 and b["runs"] == 4 * (1 + 2) + 4
     btips = " ".join(an.tips(b, 12))
     assert "no-balls" in btips and "best wicket-taking number is **3**" in btips
 

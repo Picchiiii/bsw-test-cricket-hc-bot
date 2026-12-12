@@ -140,31 +140,46 @@ async def test_daily_double_claim_and_give_overdraft_are_prevented():
 
 @run
 async def test_unicode_superscript_digit_is_rejected_not_counted_as_afk():
-    """A batter types '²' (str.isdigit() is True, int() fails). It should be refused like '7', not be a missed ball."""
+    """A batter types '²' (str.isdigit() is True, int() fails). It should be refused like '7', not be a missed ball.
+
+    Like a real player, the batter answers again after the bot's "Only numbers from 0 to 6" reply. (Before the
+    fix the '²' was taken as a pick that failed, so the ball was missed whatever the player did next. The first
+    version of this test had the batter never answer again, which would be a missed ball for '7' too.)"""
     w = World()
     await w.setup()
     ch = w.channel()
     a = make_players(w, ["A0", "A1"], strategy=never_out)
     b = make_players(w, ["B0", "B1"], strategy=never_out)
-    sent = {"done": False}
+    sent = {"done": False, "refused": 0}
 
     def batter_types_superscript(role, player, mi):
         if role == "batsman" and not sent["done"]:
             sent["done"] = True
             return "²"
         return never_out(role, player, mi)
+
+    def retry_after_refusal(player):
+        def on_dm(msg):
+            if "Only numbers from" in (msg.content or ""):     # the bot's refusal (fake DMs have no bot author)
+                sent["refused"] += 1
+                bat = player.member
+                reply = discord.Message(channel=bat.dm_channel, author=bat, content="2")
+                asyncio.get_event_loop().call_later(0.005, w.bot.dispatch, "message", reply)
+        return on_dm
     for p in a + b:
         p.strategy = batter_types_superscript
+        p.member.dm_channel.listeners.append(retry_after_refusal(p))
     mi = await w.setup_match(ch, a, b, overs=1, days=1)
     await wait_until(lambda: sent["done"] and (mi.balls_this_over >= 1 or mi.afk_strikes), timeout=10)
     await asyncio.sleep(0.05)
     strikes = dict(mi.afk_strikes)
     afk_balls = [b for b in mi.ball_log if b[-1] == "A"]
     save_evidence("superscript_digit_pick", {"afk_strikes": {str(k): v for k, v in strikes.items()},
-                                             "afk_balls_logged": len(afk_balls)})
+                                             "afk_balls_logged": len(afk_balls), "refusals_sent": sent["refused"]})
     mi.match_abandoned = True
     mi.interrupt.set()
     assert not afk_balls, "typing '²' was counted as a missed (AFK) ball instead of being refused"
+    assert sent["refused"] == 1, "the player was not told that '²' doesn't count"
 
 
 @run
@@ -314,7 +329,8 @@ async def test_scripted_innings_arithmetic_is_exact():
     await w.setup()
     ch = w.channel()
     # batter picks / bowler picks for one over and a bit:
-    #   4v1=4, 6v2=6, 3v0=NB(+1, replay), 3v2=3, 0v1=dot, 5v5=OUT, (new batter) 2v1=2   -> 6 legal balls
+    #   4v1=4, 6v2=6, 3v0=NB(+1 and the batter's 3, replay), 3v2=3, 0v1=dot, 5v5=OUT, (new batter) 2v1=2
+    #   -> 6 legal balls. (Since 2.6.0 a no-ball also adds the batter's number: +1+3 instead of +1.)
     bat = [4, 6, 3, 3, 0, 5, 2]
     bowl = [1, 2, 0, 2, 1, 5, 1]
     s = Script(batsman=bat, bowler=bowl, fallback=never_out)
@@ -325,7 +341,7 @@ async def test_scripted_innings_arithmetic_is_exact():
     card = mi.innings_scorecards[1]
     mi.match_abandoned = True
     mi.interrupt.set()
-    assert card["runs"] == 4 + 6 + 1 + 3 + 0 + 2 == 16, card["runs"]
+    assert card["runs"] == 4 + 6 + (1 + 3) + 3 + 0 + 2 == 19, card["runs"]
     assert card["wickets"] == 1 and card["extras"] == 1 and card["balls"] == 6
     check_card_consistency(card)
 

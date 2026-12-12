@@ -1,0 +1,414 @@
+{
+  "browser": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "pages": {
+    "home": {
+      "path": "/#/",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 32239,
+      "text_sample": " Test cricket, ball by ball Live scorecards and career stats from the BSW Test Cricket Discord bot. 1 matches 6 players 65 runs 3 wickets 1 tournaments on In pl"
+    },
+    "results": {
+      "path": "/#/results",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 28583,
+      "text_sample": " Results Every finished Test, newest first. Matches img src=x id=xssta v img src=x id=xsstb just now img src=x id=xsstb won by 2 wickets \u2014 &lt;img src=x id=xssg"
+    },
+    "match_finished": {
+      "path": "/#/match/740c1b521cf0",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 33959,
+      "text_sample": " img src=x id=xssta v img src=x id=xsstb Result img src=x id=xsstb won by 2 wickets img src=x id=xssta 1st inns 25/1 (2.0) img src=x id=xsstb 2nd inns 25/0 (2.0"
+    },
+    "match_live": {
+      "path": "/#/match/afe101af7c8c",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 33396,
+      "text_sample": " Team A v Team B Paused Team A \u00b7 1st innings 4 4 / 0 Overs 3.4 Run rate 12.00 Batting Live2 44 (22) Bowling Live3 0-20 (1.4) Team B won the toss and elected to "
+    },
+    "player": {
+      "path": "/#/player/10000000000069803",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 31092,
+      "text_sample": " &lt;img src=x id=xsspa&gt; #4 for runs \u00b7 550 coins Batting Matches 1 Innings 0 Runs 0 Highest 0 Average 0.00 Strike rate 0.0 50s / 100s 0 / 0 4s / 6s 0 / 0 Duc"
+    },
+    "leaderboard": {
+      "path": "/#/leaderboard",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 31390,
+      "text_sample": " Leaderboard Career records from every match, across every server the bot plays in. All matches \ud83c\udfcf Classic \ud83d\udc65 Multiplayer Runs Wickets Wins Batting average Strike"
+    },
+    "leaderboard_wickets_multi": {
+      "path": "/#/leaderboard/wickets/multi",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 30175,
+      "text_sample": " Leaderboard Career records from every match, across every server the bot plays in. Only multiplayer matches (two batters bat together). All matches \ud83c\udfcf Classic \ud83d\udc65"
+    },
+    "rankings": {
+      "path": "/#/rankings",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 30221,
+      "text_sample": " Player rankings ICC-style ratings built from every match , friendlies and tournaments. Recent form counts most; finals and knockouts count extra. Batting Bowli"
+    },
+    "tournaments": {
+      "path": "/#/tournaments",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 28909,
+      "text_sample": " Tournaments Leagues, pools and knockouts Every tournament run with the bot: teams, fixtures, points tables, brackets and tournament stats. Being played &lt;img"
+    },
+    "tournament": {
+      "path": "/#/tournament/b90b28bc69",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 29914,
+      "text_sample": " Tournaments \u00b7 &lt;img src=x id=xssguild&gt; BSW Cup In progress League \u00b7 2 teams \u00b7 0/1 played \u00b7 hosted by Admin Overview Table Fixtures Bracket Teams Stats Nex"
+    },
+    "status": {
+      "path": "/#/status",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 36720,
+      "text_sample": " Status Is the bot up? Live health of the Discord bot, its database and this website. All systems operational checked 12:13:07 AM \u00b7 refreshes every 30 s Uptime "
+    },
+    "guide": {
+      "path": "/#/guide",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 32893,
+      "text_sample": " Guide New to BSW Test Cricket? Start here. Twelve steps from adding the bot to your first result. How to play Features Commands Rules 1 Get the bot in your ser"
+    },
+    "dashboard_logged_out": {
+      "path": "/#/dashboard",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 28351,
+      "text_sample": " Log in to continue Log in with Discord to see your tournaments. Log in with Discord "
+    },
+    "admin_logged_out": {
+      "path": "/#/admin",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 28329,
+      "text_sample": " Log in to continue Log in with Discord first. Log in with Discord "
+    },
+    "missing_match": {
+      "path": "/#/match/nope",
+      "injected_elements": [],
+      "console": [],
+      "error_box": true,
+      "loading_stuck": false,
+      "dom_bytes": 28183,
+      "text_sample": " Not found No match with that ID. "
+    },
+    "missing_player": {
+      "path": "/#/player/1",
+      "injected_elements": [],
+      "console": [],
+      "error_box": true,
+      "loading_stuck": false,
+      "dom_bytes": 28219,
+      "text_sample": " Not found This player hasn't played a match yet. "
+    },
+    "unknown_route": {
+      "path": "/#/zzz",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 28198,
+      "text_sample": " Page not found Go to live scores "
+    },
+    "about": {
+      "path": "/#/about",
+      "injected_elements": [],
+      "console": [],
+      "error_box": false,
+      "loading_stuck": false,
+      "dom_bytes": 31797,
+      "text_sample": " About BSW Test Cricket Cricket. Strategy. Competition. BSW Test Cricket brings the experience of Test-match cricket to Discord through an interactive, turn-bas"
+    }
+  },
+  "api": {
+    "match_sqli": {
+      "status": 404,
+      "ms": 4.1,
+      "content_type": "application/json",
+      "cache": "private, no-store",
+      "body": "{\"error\":\"No match with that ID.\"}"
+    },
+    "match_long": {
+      "status": 404,
+      "ms": 20.6,
+      "content_type": "application/json",
+      "cache": "private, no-store",
+      "body": "{\"error\":\"No match with that ID.\"}"
+    },
+    "player_text": {
+      "status": 404,
+      "ms": 5.3,
+      "content_type": "application/json",
+      "cache": "private, no-store",
+      "body": "{\"error\":\"This player hasn't played a match yet.\"}"
+    },
+    "player_sqli": {
+      "status": 404,
+      "ms": 5.4,
+      "content_type": "application/json",
+      "cache": "private, no-store",
+      "body": "{\"error\":\"This player hasn't played a match yet.\"}"
+    },
+    "player_huge": {
+      "status": 404,
+      "ms": 5.3,
+      "content_type": "application/json",
+      "cache": "private, no-store",
+      "body": "{\"error\":\"This player hasn't played a match yet.\"}"
+    },
+    "leader_sort_inject": {
+      "status": 200,
+      "ms": 4.3,
+      "content_type": "application/json",
+      "cache": "public, s-maxage=30, stale-while-revalidate=90",
+      "body": "{\"sort\":\"runs\",\"scope\":\"overall\",\"mode\":null,\"players\":[{\"userid\":\"10000000000069813\",\"name\":\"Bob\",\"title\":\"\",\"color\":\"\",\"badges\":\"[]\",\"matches_played\":1,\"matches_won\":1,\"matches_lost\":0,\"matches_draw"
+    },
+    "leader_scope": {
+      "status": 200,
+      "ms": 4.3,
+      "content_type": "application/json",
+      "cache": "public, s-maxage=30, stale-while-revalidate=90",
+      "body": "{\"sort\":\"runs\",\"scope\":\"overall\",\"mode\":null,\"players\":[{\"userid\":\"10000000000069813\",\"name\":\"Bob\",\"title\":\"\",\"color\":\"\",\"badges\":\"[]\",\"matches_played\":1,\"matches_won\":1,\"matches_lost\":0,\"matches_draw"
+    },
+    "leader_limit": {
+      "status": 200,
+      "ms": 3.5,
+      "content_type": "application/json",
+      "cache": "public, s-maxage=30, stale-while-revalidate=90",
+      "body": "{\"sort\":\"runs\",\"scope\":\"overall\",\"mode\":null,\"players\":[{\"userid\":\"10000000000069813\",\"name\":\"Bob\",\"title\":\"\",\"color\":\"\",\"badges\":\"[]\",\"matches_played\":1,\"matches_won\":1,\"matches_lost\":0,\"matches_draw"
+    },
+    "leader_limit_big": {
+      "status": 200,
+      "ms": 5.3,
+      "content_type": "application/json",
+      "cache": "public, s-maxage=30, stale-while-revalidate=90",
+      "body": "{\"sort\":\"runs\",\"scope\":\"overall\",\"mode\":null,\"players\":[{\"userid\":\"10000000000069813\",\"name\":\"Bob\",\"title\":\"\",\"color\":\"\",\"badges\":\"[]\",\"matches_played\":1,\"matches_won\":1,\"matches_lost\":0,\"matches_draw"
+    },
+    "rankings_kind": {
+      "status": 200,
+      "ms": 17.9,
+      "content_type": "application/json",
+      "cache": "public, s-maxage=30, stale-while-revalidate=90",
+      "body": "{\"kind\":\"batting\",\"scope\":\"overall\",\"rows\":[],\"totals\":{},\"updated_at\":0}"
+    },
+    "search_pct": {
+      "status": 200,
+      "ms": 5.4,
+      "content_type": "application/json",
+      "cache": "public, s-maxage=30, stale-while-revalidate=90",
+      "body": "{\"players\":[{\"userid\":\"10000000000069803\",\"name\":\"<img src=x id=xsspa>\",\"matches_played\":1,\"runs\":0,\"wickets\":0},{\"userid\":\"10000000000069809\",\"name\":\"<img src=x id=xsspb>\",\"matches_played\":1,\"runs\":0"
+    },
+    "search_long": {
+      "status": 200,
+      "ms": 3.4,
+      "content_type": "application/json",
+      "cache": "public, s-maxage=30, stale-while-revalidate=90",
+      "body": "{\"players\":[]}"
+    },
+    "matches_page": {
+      "status": 200,
+      "ms": 3.4,
+      "content_type": "application/json",
+      "cache": "public, s-maxage=5, stale-while-revalidate=15",
+      "body": "{\"page\":1,\"has_more\":false,\"matches\":[{\"match_id\":\"740c1b521cf0\",\"team_a\":\"img src=x id=xssta\",\"team_b\":\"img src=x id=xsstb\",\"status\":\"completed\",\"result_text\":\"img src=x id=xsstb won by 2 wickets\",\"w"
+    },
+    "matches_page_huge": {
+      "status": 200,
+      "ms": 3.6,
+      "content_type": "application/json",
+      "cache": "public, s-maxage=5, stale-while-revalidate=15",
+      "body": "{\"page\":99999999999,\"has_more\":false,\"matches\":[]}"
+    },
+    "tournament_bad": {
+      "status": 404,
+      "ms": 3.5,
+      "content_type": "application/json",
+      "cache": "private, no-store",
+      "body": "{\"error\":\"No tournament with that ID.\"}"
+    },
+    "tournaments_x": {
+      "status": 200,
+      "ms": 4.6,
+      "content_type": "application/json",
+      "cache": "private, no-store",
+      "body": "{\"running\":[{\"tournament_id\":\"b90b28bc69\",\"guild_id\":\"10000000000069799\",\"guild_name\":\"<img src=x id=xssguild>\",\"name\":\"BSW Cup\",\"description\":\"\",\"status\":\"ongoing\",\"format\":\"league\",\"host_id\":\"100000"
+    },
+    "health": {
+      "status": 200,
+      "ms": 8.3,
+      "content_type": "application/json",
+      "cache": "private, no-store",
+      "body": "{\"ok\":true,\"TURSO_DATABASE_URL\":\"set\",\"TURSO_AUTH_TOKEN\":\"set\",\"TURSO_WRITE_TOKEN\":\"not set (TURSO_AUTH_TOKEN is used for writes)\",\"DISCORD_CLIENT_ID\":\"MISSING (needed for Discord login)\",\"DISCORD_CLI"
+    },
+    "health_status": {
+      "status": 200,
+      "ms": 23.3,
+      "content_type": "application/json",
+      "cache": "private, no-store",
+      "body": "{\"overall\":{\"state\":\"ok\",\"text\":\"All systems operational\"},\"online\":true,\"version\":\"2.5.0\",\"started_at\":1797014576,\"uptime_s\":3,\"last_seen\":1797014579,\"latency_ms\":50,\"db_ms\":8,\"servers\":1,\"matches_li"
+    },
+    "manage_get_noauth": {
+      "status": 401,
+      "ms": 2.1,
+      "content_type": "application/json",
+      "cache": "private, no-store",
+      "body": "{\"error\":\"Log in with Discord first.\",\"code\":\"login\"}"
+    },
+    "manage_console_noauth": {
+      "status": 401,
+      "ms": 1.2,
+      "content_type": "application/json",
+      "cache": "private, no-store",
+      "body": "{\"error\":\"Log in with Discord first.\",\"code\":\"login\"}"
+    },
+    "auth_me": {
+      "status": 200,
+      "ms": 18.6,
+      "content_type": "application/json",
+      "cache": "private, no-store",
+      "body": "{\"configured\":false,\"user\":null,\"owner\":false}"
+    },
+    "auth_login_unconfigured": {
+      "status": 503,
+      "ms": 1.4,
+      "content_type": "application/json",
+      "cache": "private, no-store",
+      "body": "{\"code\":\"no_oauth\",\"error\":\"Discord login isn't set up yet. Add DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET in Vercel \u2192 Settings \u2192 Environment Variables and redeploy.\"}"
+    },
+    "unknown_api": {
+      "status": 404,
+      "ms": 17.4,
+      "content_type": null,
+      "cache": null,
+      "body": "{}"
+    },
+    "dotdot_static": {
+      "status": 200,
+      "ms": 1.5,
+      "content_type": "text/html",
+      "cache": null,
+      "body": "\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>BSW Test Cricket \u2014 Live Scores & Stats</title>\n  <meta"
+    },
+    "dotgit": {
+      "status": 200,
+      "ms": 11.9,
+      "content_type": "text/html",
+      "cache": null,
+      "body": "\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>BSW Test Cricket \u2014 Live Scores & Stats</title>\n  <meta"
+    },
+    "env_example": {
+      "status": 200,
+      "ms": 16.4,
+      "content_type": "text/html",
+      "cache": null,
+      "body": "\n<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>BSW Test Cricket \u2014 Live Scores & Stats</title>\n  <meta"
+    },
+    "lib_source": {
+      "status": 404,
+      "ms": 1.2,
+      "content_type": null,
+      "cache": null,
+      "body": "{}"
+    },
+    "manage_post_noauth": {
+      "status": 401,
+      "body": "{\"error\":\"Log in with Discord first.\",\"code\":\"login\"}"
+    },
+    "logout_get": {
+      "status": 405,
+      "body": "{\"error\":\"Use the Log out button.\"}"
+    },
+    "manage_post_cross_origin": {
+      "status": 401,
+      "body": "{\"error\":\"Log in with Discord first.\",\"code\":\"login\"}"
+    }
+  },
+  "load": {
+    "/api/overview": {
+      "requests": 50,
+      "errors": 0,
+      "p50_ms": 343.0,
+      "p95_ms": 396.1,
+      "max_ms": 404.0
+    },
+    "/api/match?id=afe101af7c8c": {
+      "requests": 50,
+      "errors": 0,
+      "p50_ms": 58.1,
+      "p95_ms": 68.9,
+      "max_ms": 69.6
+    },
+    "/api/leaderboard?sort=runs": {
+      "requests": 50,
+      "errors": 0,
+      "p50_ms": 60.0,
+      "p95_ms": 64.6,
+      "max_ms": 65.2
+    },
+    "/api/tournament?id=b90b28bc69": {
+      "requests": 50,
+      "errors": 0,
+      "p50_ms": 318.4,
+      "p95_ms": 365.2,
+      "max_ms": 375.8
+    }
+  },
+  "profiles_rows_after": 6,
+  "vercel_json_headers": [
+    "Cache-Control",
+    "Content-Security-Policy",
+    "Referrer-Policy",
+    "X-Content-Type-Options",
+    "X-Frame-Options"
+  ],
+  "dev_server_root_headers": {
+    "Content-Type": "text/html",
+    "Date": "Fri, 11 Dec 2026 18:43:21 GMT",
+    "Connection": "close",
+    "Transfer-Encoding": "chunked"
+  }
+}

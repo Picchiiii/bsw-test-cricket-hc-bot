@@ -1,11 +1,15 @@
 # discord
 discord.py>=2.4.0
+# discord.py's HTTP library: versions before 3.14.4 have known security advisories
+aiohttp>=3.14.4
 
-# config / env
-python-dotenv>=1.0.0
+# config / env (1.2.2+: earlier versions have known security advisories)
+python-dotenv>=1.2.2
 
 # Turso HTTP client (optional: the bot falls back to the standard library if missing)
 httpx>=0.27.0
+# httpx's HTTP/1.1 parser: versions before 0.16.0 have a known security advisory
+h11>=0.16.0
 
-# image scorecards at stumps / match end
-Pillow>=10.1.0
+# image scorecards at stumps / match end (13.0.0+: earlier versions have known security advisories)
+Pillow>=13.0.0

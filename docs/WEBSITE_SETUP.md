@@ -60,6 +60,10 @@ Open `https://<your-site>/api/health`:
 | `bot: last seen … ago` | The bot is not running; website changes wait until it is |
 | `login_ready: true`, `bot: online` | Everything works |
 
+The page only says whether each variable is `set` or `MISSING`, never any part of its value. The write test
+(`database_writes`) runs at most once a minute per server instance, so refreshing the page doesn't write to
+the database each time.
+
 Login problems: "Login didn't finish" almost always means the redirect URI in the Developer Portal
 does not match `https://<your-site>/api/auth` exactly (check `SITE_URL` if you use several domains).
 

@@ -1,0 +1,41 @@
+{
+  "rows": [
+    {
+      "balls_in_match": 0,
+      "schedule_ms_median": 0.25,
+      "schedule_ms_max": 0.58,
+      "bytes_written_per_save": 25686
+    },
+    {
+      "balls_in_match": 100,
+      "schedule_ms_median": 0.27,
+      "schedule_ms_max": 0.29,
+      "bytes_written_per_save": 28530
+    },
+    {
+      "balls_in_match": 500,
+      "schedule_ms_median": 0.45,
+      "schedule_ms_max": 0.49,
+      "bytes_written_per_save": 40130
+    },
+    {
+      "balls_in_match": 1000,
+      "schedule_ms_median": 0.68,
+      "schedule_ms_max": 1.11,
+      "bytes_written_per_save": 54576
+    },
+    {
+      "balls_in_match": 2700,
+      "schedule_ms_median": 1.35,
+      "schedule_ms_max": 2.87,
+      "bytes_written_per_save": 103714
+    },
+    {
+      "balls_in_match": 5400,
+      "schedule_ms_median": 2.6,
+      "schedule_ms_max": 2.91,
+      "bytes_written_per_save": 182284
+    }
+  ],
+  "note": "5 days x 90 overs = 2700 legal balls is the largest match the config allows"
+}

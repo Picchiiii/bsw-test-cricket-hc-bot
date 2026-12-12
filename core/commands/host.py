@@ -2,11 +2,14 @@ import discord
 from discord.ext import commands
 import logging
 import pprint
+import re
 from core.config import config
-from core.backend.views.match_view import JoinMatchView
+from core.backend.views.match_view import send_lobby_card
 from core.backend.views.yeet_view import YeetMatchView
 from core.backend.instance import MatchInstance, player_busy_elsewhere
 from core.backend.instance import join_segregate_player
+from core.backend.resolve import find_user
+from core.backend.permissions import captain_side
 from core.backend.lobby import lobby_embed
 from core.ui import theme
 from core.backend import match_settings
@@ -14,6 +17,18 @@ from core.backend.views.settings_view import SettingsView
 from core.backend import modes
 
 logger = logging.getLogger(__name__)
+
+_NAME_JUNK = re.compile(r"[`*~|\\<>@]")
+
+
+def clean_team_name(text: str) -> str:
+    """A team name as it is stored and shown everywhere (Discord, pictures, the website): no mentions (@, <, >)
+    and no markdown control characters, so it can't ping anyone or break formatting. Underscores and
+    everything else stay as typed (stored without backslash escapes)."""
+    name = re.sub(r"\s+", " ", str(text or "")).strip()
+    return _NAME_JUNK.sub("", name).strip()[:32]
+
+
 G = config.game
 
 
@@ -76,14 +91,10 @@ def host(bot: commands.Bot):
         match_instance.players.append(ctx.author)
         join_segregate_player(match_instance, ctx.author)
 
-        join_match_view = JoinMatchView(match_instance, None)
         kind = "A **multiplayer** match (two batters bat together)" if mode == modes.MULTI else "A match"
-        join_message = await ctx.send(
-            f"{kind} of hand cricket has been created by **{ctx.author.name}**. Click below or use `{config.prefix}join` to join the match.",
-            embed=lobby_embed(match_instance),
-            view=join_match_view
-        )
-        join_match_view.message = join_message
+        await send_lobby_card(
+            match_instance, ctx.send,
+            content=f"{kind} of hand cricket has been created by **{ctx.author.name}**. Click below or use `{config.prefix}join` to join the match.")
         persist(match_instance)
         # a tournament is running here: ask whether this is a tournament match (or use the tm command)
         mgr = getattr(ctx.bot, "tournaments", None)
@@ -99,7 +110,7 @@ def host(bot: commands.Bot):
             await ctx.send("No active match.")
             return
 
-        skip = {"bot", "lock", "game", "task", "interrupt", "resume_event", "scorecard_message", "pending_views",
+        skip = {"bot", "lock", "game", "task", "interrupt", "resume_event", "scorecard_message", "scorecard_view", "lobby_view", "pending_views",
                 "channel", "guild"}
         data = pprint.pformat({k: v for k, v in vars(match).items() if k not in skip}, indent=2, width=120)
 
@@ -271,32 +282,39 @@ def host(bot: commands.Bot):
         else:
             await ctx.send("Only the host can set the number of overs.")
 
-    @bot.command(name="change_team_name", aliases=["ctn"], help="Host: rename a team, e.g. ctn A Lions.")
+    @bot.command(name="change_team_name", aliases=["ctn"],
+                 help="Host: rename either team (ctn A Lions). A captain: rename their own team (ctn Lions).")
     @commands.guild_only()
-    async def change_team_name(ctx: commands.Context, team: str, *, new_name: str):
+    async def change_team_name(ctx: commands.Context, team: str, *, new_name: str = ""):
         match_instance = get_match(ctx)
         if not match_instance:
             await no_match(ctx)
             return
-        new_name = discord.utils.escape_markdown(new_name.strip())[:32]
+        mi = match_instance
+        side = {"a": "A", "1": "A", "b": "B", "2": "B"}.get(team.lower())
+        is_host = ctx.author.id == mi.host.id
+        own = captain_side(mi, ctx.author)
+        if side is None and own is not None and not is_host:
+            # a captain may leave out the team: the whole text is the new name of their own team
+            side, new_name = own, f"{team} {new_name}".strip()
+        if not is_host and own is None:
+            await ctx.send("Only the host or a team's captain can change team names.")
+            return
+        if side is None:
+            await ctx.send("Invalid team. Use 'A/1' or 'B/2'.")
+            return
+        if not is_host and side != own:
+            await ctx.send(f"Captains can only rename their own team (**{mi.team_name(own)}**).")
+            return
+        new_name = clean_team_name(new_name)
         if not new_name:
             await ctx.send("Please give a team name.")
             return
-        if await tournament_fixed(ctx, match_instance, "team names"):
+        if await tournament_fixed(ctx, mi, "team names"):
             return
-        if ctx.author.id == match_instance.host.id:
-            if team.lower() in ("a", "1"):
-                match_instance.team_settings['Team A name'] = new_name
-                await ctx.send(f"Team A's name has been changed to **{new_name}**.")
-            elif team.lower() in ("b", "2"):
-                match_instance.team_settings['Team B name'] = new_name
-                await ctx.send(f"Team B's name has been changed to **{new_name}**.")
-            else:
-                await ctx.send("Invalid team. Use 'A/1' or 'B/2'.")
-                return
-            persist(match_instance)
-        else:
-            await ctx.send("Only the host can change team names.")
+        mi.team_settings[f'Team {side} name'] = new_name
+        await ctx.send(f"Team {side}'s name has been changed to **{new_name}**.")
+        persist(mi)
 
     @bot.command(name="change_captain", aliases=["cc"], help="Host/captain: change a team's captain, e.g. cc A @user.")
     @commands.guild_only()
@@ -351,20 +369,56 @@ def host(bot: commands.Bot):
         persist(mi)
         await ctx.send(f"**{player.name}** has been kicked from the game.")
 
-    @bot.command(name="swap", aliases=["sw"], help="Host: swap two players between the teams.")
+    @bot.command(name="swap", aliases=["sw"],
+                 help="Host: swap two players between the teams: swap @a @b, or by lobby number: swap 1 5 "
+                      "(1st of Team A with 5th of Team B).")
     @commands.guild_only()
-    async def swap_players(ctx: commands.Context, player1: discord.Member, player2: discord.Member):
+    async def swap_players(ctx: commands.Context, *args):
         match_instance = get_match(ctx)
         if not match_instance:
             await no_match(ctx)
             return
         mi = match_instance
+        p = config.prefix
+        usage = (f"Use `{p}swap @player1 @player2`, or the numbers in the lobby list: `{p}swap 1 5` swaps the "
+                 f"1st player of {mi.team_name('A')} with the 5th of {mi.team_name('B')}.")
         if ctx.author.id != mi.host.id:
             await ctx.send("Only the host can swap players.")
             return
         if mi.game_started:
             await match_already_started(ctx)
             return
+        if len(args) != 2:
+            await ctx.send(usage)
+            return
+        picked = [None, None]
+        numbers = [None, None]
+        for i, arg in enumerate(args):
+            text = str(arg).strip().lstrip("#")
+            if isinstance(arg, str) and text.isdecimal():
+                numbers[i] = int(text)
+            else:
+                picked[i] = await find_user(ctx.bot, arg)
+                if picked[i] is None:
+                    await ctx.send(f"I couldn't find the player `{arg}`. " + usage)
+                    return
+                picked[i] = mi.member(picked[i].id) or picked[i]
+        # a number is a place in a team list: the first number is Team A's list and the second Team B's;
+        # next to a player, a number is a place in the other team's list
+        sides = ["A", "B"]
+        if picked[0] is not None and numbers[1] is not None:
+            sides[1] = "B" if mi.side_of(picked[0]) == "A" else "A"
+        if picked[1] is not None and numbers[0] is not None:
+            sides[0] = "B" if mi.side_of(picked[1]) == "A" else "A"
+        for i in (0, 1):
+            if numbers[i] is not None:
+                team = mi.team(sides[i])
+                if not 1 <= numbers[i] <= len(team):
+                    await ctx.send(f"{mi.team_name(sides[i])} has no player number **{numbers[i]}** "
+                                   f"(it has {len(team)}). Check `{p}pl` for the numbers.")
+                    return
+                picked[i] = team[numbers[i] - 1]
+        player1, player2 = picked
         if player1 not in mi.players or player2 not in mi.players:
             await ctx.send("Both players must be part of the game to swap.")
             return

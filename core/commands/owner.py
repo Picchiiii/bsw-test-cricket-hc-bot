@@ -132,7 +132,7 @@ def owner(bot: commands.Bot):
     def _target_guild(ctx, args) -> tuple[int | None, list]:
         """(guild id, remaining args): an explicit ID first, otherwise the server the command is used in."""
         args = list(args)
-        if args and str(args[0]).isdigit() and len(str(args[0])) >= 15:
+        if args and str(args[0]).isdecimal() and len(str(args[0])) >= 15:
             return int(args.pop(0)), args
         return (ctx.guild.id if ctx.guild else None), args
 
@@ -192,7 +192,7 @@ def owner(bot: commands.Bot):
 
         if action in ("allow", "add", "approve", "enable"):
             days = 0
-            if rest and str(rest[0]).isdigit():
+            if rest and str(rest[0]).isdecimal():
                 days = int(rest.pop(0))
             note = " ".join(rest)[:200]
             row = await access.allow(gid, _guild_name(gid) if _guild_name(gid) != "unknown server" else "", days, note,
@@ -203,7 +203,7 @@ def owner(bot: commands.Bot):
             await access.revoke(gid, " ".join(rest)[:200])
             await ctx.send(f"🔴 **{_guild_name(gid)}** (`{gid}`) can no longer use the bot.")
         elif action == "extend":
-            if not rest or not str(rest[0]).lstrip("-").isdigit():
+            if not rest or not str(rest[0]).lstrip("-").isdecimal():
                 await ctx.send(f"Usage: `{p}server extend <server id> <days>`")
                 return
             row = await access.extend(gid, int(rest[0]))

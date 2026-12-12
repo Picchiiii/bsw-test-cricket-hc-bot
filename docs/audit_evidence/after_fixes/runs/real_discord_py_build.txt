@@ -1,0 +1,4 @@
+discord.py 2.7.1
+allowed_mentions everyone/roles/users/replied: False False True True
+listeners on_guild_remove: 2
+ROLE_PINGS roles: True everyone: False

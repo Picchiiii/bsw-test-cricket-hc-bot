@@ -89,7 +89,9 @@ async def test_host_settings_and_validation():
     await w.cmd("sd", p[0], ch, 3)
     assert mi.match_settings["overs"] == 20 and mi.match_settings["days"] == 3
     await w.cmd("ctn", p[0], ch, "a", new_name="Mumbai *Mavericks*")
-    assert mi.team_settings["Team A name"] == "Mumbai \\*Mavericks\\*"
+    # markdown can't format a team name: the control characters are removed when it is stored (2.5.1, BUG-11;
+    # before, it was stored with backslash escapes, which then showed on the website and in pictures)
+    assert mi.team_settings["Team A name"] == "Mumbai Mavericks"
     await w.cmd("ctn", p[0], ch, "z", new_name="X")
     assert "Invalid team" in last(ch)
     await w.cmd("settings", p[0], ch)

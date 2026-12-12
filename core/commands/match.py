@@ -48,6 +48,14 @@ async def run_toss(mi, channel, author) -> str | None:
         return "The match has already started."
     if not mi.teamA or not mi.teamB or not mi.teamA_captain or not mi.teamB_captain:
         return "Both teams need at least one player (and a captain) before the toss."
+    if getattr(mi, "toss_in_progress", False):
+        return "The toss is already in progress: finish it first."
+    if mi.toss_winner is not None and mi.batting_turn and mi.toss_winner in (mi.teamA_captain, mi.teamB_captain):
+        # a decided toss stands while the same captains lead the teams (a timed-out toss clears toss_winner,
+        # and a captain change allows a new toss)
+        return f"The toss is already done: **{mi.team_name(mi.batting_turn)}** bat first."
+    # claim the toss before the first await, so a second toss at the same moment is refused
+    mi.toss_in_progress = True
     mi.toss_winner = None
     mi.batting_turn = mi.bowling_turn = None
     user: discord.Member = random.choice([mi.teamA_captain, mi.teamB_captain])
@@ -56,7 +64,11 @@ async def run_toss(mi, channel, author) -> str | None:
     e = discord.Embed(title="🪙 Toss time!",
                       description=f"**{team}** captain {user.mention}, call it — **Heads** or **Tails**?",
                       color=theme.GOLD)
-    toss_message = await channel.send(content=user.mention, embed=e, view=toss_view)
+    try:
+        toss_message = await channel.send(content=user.mention, embed=e, view=toss_view)
+    except Exception:
+        mi.toss_in_progress = False
+        raise
     toss_view.message = toss_message
     if is_cpu(user):
         await toss_view.auto_call()
@@ -69,6 +81,9 @@ async def run_start(bot, mi, channel, author) -> str | None:
         return "Only the host can start the match."
     if mi.game_started:
         return "The match has already started."
+    if getattr(mi, "starting", False):
+        # a second start (double click, or +start together with the button) while the first one is awaiting
+        return "The match is already starting."
     problems = []
     if not mi.teamA or not mi.teamB:
         problems.append("both teams need at least one player")
@@ -81,21 +96,30 @@ async def run_start(bot, mi, channel, author) -> str | None:
     problems += start_problems(mi)
     if problems:
         return "Can't start yet: " + "; ".join(problems) + "."
-    if getattr(mi, "tournament", None):
-        problems = await bot.tournaments.before_start(mi)
-        if problems:
-            return "Can't start the tournament match yet: " + "; ".join(problems) + "."
-    maint = getattr(bot, "maintenance", None)
-    if maint is not None and maint.active and not await is_bot_owner(bot, author):
-        return maint.blocked_text()
-    if modes.is_multi(mi) and not modes.multi_enabled(bot) and not await is_bot_owner(bot, author):
-        return (f"Multiplayer matches are switched off right now. Switch this lobby with "
-                f"`{config.prefix}mode classic` to play a classic match.")
-    mi.lobby_lock = True
-    await channel.send(f"Starting match! {theme.STADIUM}")
-    game = Game(None, mi)
-    await game.start_game()
-    return None
+    # Claim the start before the first await: everything below awaits, and a second start must not get past
+    # the checks above meanwhile (it would create a second Game engine for the same match).
+    mi.starting = True
+    started = False
+    try:
+        if getattr(mi, "tournament", None):
+            problems = await bot.tournaments.before_start(mi)
+            if problems:
+                return "Can't start the tournament match yet: " + "; ".join(problems) + "."
+        maint = getattr(bot, "maintenance", None)
+        if maint is not None and maint.active and not await is_bot_owner(bot, author):
+            return maint.blocked_text()
+        if modes.is_multi(mi) and not modes.multi_enabled(bot) and not await is_bot_owner(bot, author):
+            return (f"Multiplayer matches are switched off right now. Switch this lobby with "
+                    f"`{config.prefix}mode classic` to play a classic match.")
+        mi.lobby_lock = True
+        await channel.send(f"Starting match! {theme.STADIUM}")
+        game = Game(None, mi)
+        await game.start_game()
+        started = True
+        return None
+    finally:
+        if not started:
+            mi.starting = False
 
 
 def match(bot: commands.Bot):
@@ -219,7 +243,7 @@ def match(bot: commands.Bot):
         cards = []
         title = ""
         match_id = None
-        if which and not which.isdigit() or (which and len(which) > 2):
+        if which and not which.isdecimal() or (which and len(which) > 2):
             # a match id from the database
             store = getattr(ctx.bot, "store", None)
             row = None
@@ -245,7 +269,7 @@ def match(bot: commands.Bot):
             await ctx.send("No innings have been played yet.")
             return
         card = cards[-1]
-        if which and which.isdigit():
+        if which and which.isdecimal():
             pick = [c for c in cards if c["innings"] == int(which)]
             if not pick:
                 await ctx.send(f"Innings {which} hasn't been played.")

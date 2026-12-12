@@ -20,6 +20,8 @@ from core.ui import theme
 
 logger = logging.getLogger(__name__)
 P = config.prefix
+# announcements and match reminders ping a role on purpose; @everyone/@here never
+ROLE_PINGS = discord.AllowedMentions(everyone=False, roles=True, users=True)
 
 
 def now() -> int:
@@ -209,7 +211,8 @@ class TournamentManager:
         if ping and role:
             content = f"<@&{role}>"
         try:
-            return await channel.send(content=content, embed=e)
+            # the organisers' player role is pinged on purpose (the bot's default allows no role pings)
+            return await channel.send(content=content, embed=e, allowed_mentions=ROLE_PINGS)
         except discord.HTTPException as err:
             logger.warning("tournament announce failed in %s: %s", getattr(channel, "id", "?"), err)
             return None
@@ -862,7 +865,7 @@ class TournamentManager:
             access = self.bot.access
             await access.load()
             gid = str(payload.get("guild_id") or "")
-            if not gid.isdigit():
+            if not gid.isdecimal():
                 raise TournamentError("Give a server ID.")
             op = payload.get("op")
             g = self.bot.get_guild(int(gid))
@@ -884,7 +887,7 @@ class TournamentManager:
             raise TournamentError("Unknown server action.")
         if kind == "owner.coins":
             uid = str(payload.get("user_id") or "")
-            if not uid.isdigit():
+            if not uid.isdecimal():
                 raise TournamentError("Give a user ID.")
             try:
                 amount = int(payload.get("amount"))
@@ -970,7 +973,7 @@ class TournamentManager:
                 continue
             try:
                 await channel.send(
-                    content=" ".join(pings) or None,
+                    content=" ".join(pings) or None, allowed_mentions=ROLE_PINGS,   # team roles, on purpose
                     embed=theme.embed(f"⏰ {t['name']} — match #{fx['number']}",
                                       f"**{a['name']} v {b['name']}** starts <t:{when}:R> (<t:{when}:t>).\n"
                                       f"A captain opens the lobby with `{P}create`, then `{P}tm {fx['number']}`.", theme.GOLD))

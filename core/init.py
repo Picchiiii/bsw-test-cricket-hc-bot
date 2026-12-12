@@ -53,6 +53,14 @@ async def _lobby_janitor(bot):
                     pass
 
 
+def _report_task_crash(task: asyncio.Task):
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        logger.error("background task %s crashed", task.get_name(), exc_info=exc)
+
+
 def create_bot(token: str, prefix: str, db=None):
     intents = discord.Intents.default()
     intents.message_content = True
@@ -61,8 +69,12 @@ def create_bot(token: str, prefix: str, db=None):
     intents.dm_messages = True
 
     # owner_ids from config.toml / OWNER_IDS; an empty set means "the owner of the Discord application"
+    # No message the bot sends may ping @everyone/@here or a role unless that send allows it explicitly (team
+    # names, player names and other user text end up in messages). User mentions and reply pings still work.
+    no_mass_pings = discord.AllowedMentions(everyone=False, roles=False, users=True, replied_user=True)
     bot = commands.Bot(command_prefix=commands.when_mentioned_or(prefix), intents=intents,
-                       help_command=None, case_insensitive=True, owner_ids=set(config.owner_ids))
+                       help_command=None, case_insensitive=True, owner_ids=set(config.owner_ids),
+                       allowed_mentions=no_mass_pings)
     bot.active_matches = {}      # {channel_id: MatchInstance} — shape unchanged
     bot.recent_matches = {}
     bot.db = db or get_database()
@@ -96,9 +108,24 @@ def create_bot(token: str, prefix: str, db=None):
             await bot.tree.sync()  # Sync the command tree with Discord
         except Exception as e:
             logger.warning("app command sync failed: %s", e)
-        asyncio.create_task(_lobby_janitor(bot))
+        # keep a reference: the event loop only holds tasks weakly, and a crash must be reported
+        bot.janitor_task = asyncio.create_task(_lobby_janitor(bot), name="lobby-janitor")
+        bot.janitor_task.add_done_callback(_report_task_crash)
 
     bot.setup_hook = setup_hook
+
+    @bot.listen("on_guild_remove")
+    async def _abandon_matches_of_removed_guild(guild):
+        """The bot was removed from a server (or the server was deleted): its matches and lobbies can't go on,
+        so they are abandoned like +yeet does (nothing recorded; tournament fixtures go back to "to be played")."""
+        from core.backend.views.yeet_view import yeet
+        for cid, mi in list(bot.active_matches.items()):
+            if getattr(getattr(mi.channel, "guild", None), "id", None) != guild.id:
+                continue
+            try:
+                await yeet(bot, mi)
+            except Exception:
+                logger.exception("could not abandon match %s after leaving guild %s", mi.match_id, guild.id)
 
     @bot.event
     async def on_ready():

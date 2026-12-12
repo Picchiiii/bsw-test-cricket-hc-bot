@@ -314,7 +314,7 @@ def parse_time(text: str, now: int) -> int:
     m = re.fullmatch(r"<t:(\d+)(?::[a-z])?>", t)
     if m:
         return int(m.group(1))
-    if t.isdigit() and len(t) >= 9:
+    if t.isdecimal() and len(t) >= 9:
         return int(t)
     rel = t.removeprefix("in").strip().removeprefix("+").strip()
     parts = _REL.findall(rel)

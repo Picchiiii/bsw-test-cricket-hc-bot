@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 
 def _is_mention(text) -> bool:
-    return str(text).startswith("<@") or (str(text).isdigit() and len(str(text)) >= 15)
+    return str(text).startswith("<@") or (str(text).isdecimal() and len(str(text)) >= 15)
 
 
 def _split_users(args) -> tuple[list, list]:
@@ -642,7 +642,7 @@ def tournament(bot: commands.Bot):
                 return
             await do(ctx, t, "team.seed", {"team": " ".join(words[:-1]), "seed": words[-1]})
         elif sub == "role":
-            role_tokens = [a for a in rest if str(a).startswith("<@&") or str(a).lower() == "none" or str(a).isdigit()]
+            role_tokens = [a for a in rest if str(a).startswith("<@&") or str(a).lower() == "none" or str(a).isdecimal()]
             name = " ".join(a for a in rest if a not in role_tokens)
             if not role_tokens or not name:
                 await say(ctx, f"Usage: `{P}tour team role <team> @role` (or `none`)")
@@ -684,7 +684,7 @@ def tournament(bot: commands.Bot):
             for w in rest:
                 if w.lower() in ("extra", "friendly", "exhibition"):
                     stage = "extra"
-                elif when or w.startswith("+") or w[:1].isdigit() and ("-" in w or ":" in w) or w.startswith("<t:"):
+                elif when or w.startswith("+") or w[:1].isdecimal() and ("-" in w or ":" in w) or w.startswith("<t:"):
                     when.append(w)
                 else:
                     words.append(w)
@@ -997,7 +997,7 @@ def tournament(bot: commands.Bot):
         try:
             if which:
                 num = str(which).lstrip("#")
-                fx = await store.fixture_by_number(db, t["tournament_id"], int(num)) if num.isdigit() and len(num) < 6 else None
+                fx = await store.fixture_by_number(db, t["tournament_id"], int(num)) if num.isdecimal() and len(num) < 6 else None
                 if fx is None:
                     await say(ctx, f"There is no match `{which}`. See `{P}tour fixtures`.")
                     return

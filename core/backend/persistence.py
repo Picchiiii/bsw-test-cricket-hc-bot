@@ -11,6 +11,7 @@ import asyncio
 import json
 import logging
 import time
+from collections import OrderedDict
 
 import discord
 
@@ -152,15 +153,20 @@ def summary_line(mi) -> str:
 
 
 class Store:
+    # finished match ids remembered so a late save can't bring back their resume state (oldest forgotten first)
+    FINISHED_REMEMBERED = 1000
+
     def __init__(self, db, min_interval: float = 1.0):
         self.db = db
         self.min_interval = min_interval
         self._pending: dict[str, list] = {}
         self._tasks: dict[str, asyncio.Task] = {}
-        self._finished: set[str] = set()
+        self._finished: "OrderedDict[str, None]" = OrderedDict()   # an ordered set of finished match ids
         self._version: dict[str, int] = {}     # how many snapshots were queued per match
         self._written: dict[str, int] = {}     # the newest snapshot written per match
         self._urgent: set[str] = set()         # a flush is waiting: write without the pause
+        self._wake: dict[str, asyncio.Event] = {}       # set to cut the writer's pause short
+        self._progress: dict[str, asyncio.Event] = {}   # set (then replaced) after every write; flush waits on it
 
     # ------------------------------------------------------------- statements
     def _statements(self, mi) -> list:
@@ -230,9 +236,23 @@ class Store:
             except Exception as e:
                 logger.warning("persisting match %s failed: %s", key, e)
             self._written[key] = version
+            self._notify(key)
             if key in self._pending and key not in self._urgent:
-                await asyncio.sleep(self.min_interval)
+                # coalesce: at most one write per min_interval, unless a flush (or finish) wakes us
+                wake = self._wake.setdefault(key, asyncio.Event())
+                try:
+                    await asyncio.wait_for(wake.wait(), self.min_interval)
+                except asyncio.TimeoutError:
+                    pass
+                wake.clear()
         self._urgent.discard(key)
+        self._notify(key)
+
+    def _notify(self, key: str):
+        """Wake everyone waiting for a write of this match."""
+        event = self._progress.pop(key, None)
+        if event is not None:
+            event.set()
 
     async def flush(self, mi):
         """Write the match's current state now and wait for that write (not for later balls)."""
@@ -242,16 +262,29 @@ class Store:
             return
         want = self._version.get(key, 0)
         self._urgent.add(key)
+        wake = self._wake.get(key)
+        if wake is not None:
+            wake.set()                      # the writer may be pausing between writes: write now
         while self._written.get(key, 0) < want and key not in self._finished:
             task = self._tasks.get(key)
             if task is None or task.done():
                 if key not in self._pending:
                     break
                 self._tasks[key] = asyncio.create_task(self._writer(key))
-            await asyncio.sleep(0.01)
+            progress = self._progress.get(key)
+            if progress is None:
+                progress = self._progress[key] = asyncio.Event()
+            try:
+                # woken by the writer after its next write; the timeout only re-checks, it never spins
+                await asyncio.wait_for(progress.wait(), timeout=1.0)
+            except asyncio.TimeoutError:
+                pass
 
     async def _drain(self, key: str):
         self._pending.pop(key, None)
+        wake = self._wake.get(key)
+        if wake is not None:
+            wake.set()
         task = self._tasks.pop(key, None)
         if task is not None and not task.done():
             try:
@@ -259,10 +292,23 @@ class Store:
             except Exception:
                 pass
 
+    def _mark_finished(self, key: str):
+        self._finished[key] = None
+        self._finished.move_to_end(key)
+        while len(self._finished) > self.FINISHED_REMEMBERED:
+            self._finished.popitem(last=False)
+
+    def _forget(self, key: str):
+        """Drop the per-match bookkeeping once a match's final write is done (it would otherwise grow forever)."""
+        for table in (self._version, self._written, self._pending, self._tasks, self._wake):
+            table.pop(key, None)
+        self._urgent.discard(key)
+        self._notify(key)
+
     async def finish(self, mi):
         """Final write for a finished/abandoned match; removes its resume state."""
         key = mi.match_id
-        self._finished.add(key)
+        self._mark_finished(key)
         await self._drain(key)
         stmts = [("DELETE FROM ongoing_matches WHERE channel_id = ?", [mi.channel.id])]
         if mi.game_started:
@@ -271,15 +317,19 @@ class Store:
             await self.db.batch(stmts)
         except Exception as e:
             logger.warning("finishing match %s failed: %s", key, e)
+        finally:
+            self._forget(key)
 
     async def delete_state(self, mi):
         key = mi.match_id
-        self._finished.add(key)
+        self._mark_finished(key)
         await self._drain(key)
         try:
             await self.db.execute("DELETE FROM ongoing_matches WHERE channel_id = ?", [mi.channel.id])
         except Exception as e:
             logger.warning("deleting match state %s failed: %s", key, e)
+        finally:
+            self._forget(key)
 
     async def load_all(self) -> list[dict]:
         rows = await self.db.fetch("SELECT channel_id, match_state FROM ongoing_matches")
@@ -296,13 +346,26 @@ class Store:
     async def delete_channel(self, channel_id: int):
         await self.db.execute("DELETE FROM ongoing_matches WHERE channel_id = ?", [channel_id])
 
+    async def drop_lost_match(self, channel_id: int, match_id: str | None):
+        """The match's channel no longer exists: forget its resume state and close its website row, which would
+        otherwise stay 'live' forever. The status is set in the column and in the JSON snapshot, because the
+        website's /api/match reads the snapshot over the column."""
+        stmts = [("DELETE FROM ongoing_matches WHERE channel_id = ?", [channel_id])]
+        if match_id:
+            stmts.append((
+                "UPDATE matches SET status = 'abandoned', ended_at = ?, updated_at = ?, "
+                "result_text = COALESCE(result_text, 'Abandoned: the match channel was deleted'), "
+                "data = json_set(COALESCE(data, '{}'), '$.status', 'abandoned') "
+                "WHERE match_id = ? AND status = 'live'",
+                [_now(), _now(), match_id]))
+        await self.db.batch(stmts)
+
 
 async def restore_matches(bot) -> int:
     """Rebuild every saved match after a restart. Running matches come back paused."""
     from core.backend.instance import MatchInstance
     from core.backend.game import Game
-    from core.backend.lobby import lobby_embed
-    from core.backend.views.match_view import JoinMatchView
+    from core.backend.views.match_view import send_lobby_card
     from core.backend.views.stumps_view import StumpsView
 
     store: Store = bot.store
@@ -320,11 +383,15 @@ async def restore_matches(bot) -> int:
         if channel is None:
             try:
                 channel = await bot.fetch_channel(channel_id)
-            except Exception:
-                channel = None
+            except (discord.NotFound, discord.Forbidden):
+                channel = None          # deleted, or the bot can no longer see it
+            except Exception as e:
+                # a network or Discord outage is not a deleted channel: keep the match for the next start
+                logger.warning("could not look up channel %s (%s); its saved match is kept", channel_id, e)
+                continue
         if channel is None:
             logger.info("dropping saved match for missing channel %s", channel_id)
-            await store.delete_channel(channel_id)
+            await store.drop_lost_match(channel_id, state.get("match_id"))
             continue
         try:
             mi = await MatchInstance.from_state(bot, channel, state)
@@ -338,10 +405,7 @@ async def restore_matches(bot) -> int:
         restored += 1
         try:
             if not mi.game_started:
-                view = JoinMatchView(mi, None)
-                msg = await channel.send(content="🔄 The bot restarted — your lobby has been restored.",
-                                         embed=lobby_embed(mi), view=view)
-                view.message = msg
+                await send_lobby_card(mi, channel.send, content="🔄 The bot restarted — your lobby has been restored.")
                 continue
             game = Game(None, mi)
             await game.initialise()

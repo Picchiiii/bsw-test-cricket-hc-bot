@@ -5,7 +5,7 @@ from core.backend.instance import MatchInstance
 import logging
 from core.config import config
 from core.backend.views.declare_view import DeclarationView, declaration_block_reason
-from core.backend.lobby import try_join, try_join_bench, try_leave, lobby_embed
+from core.backend.lobby import try_join, try_join_bench, try_leave
 logger = logging.getLogger(__name__)
 
 REP_WORDS = ("r", "rep", "representative")
@@ -79,7 +79,9 @@ def players(bot: commands.Bot):
             view = MatchLinksView(match_instance, label="Live match page")
             await ctx.send(embed=match_info_embed(match_instance), view=view if view.children else None)
             return
-        await ctx.send(embed=lobby_embed(match_instance))
+        # before the start: the lobby card with the same buttons as +create (the older card's buttons are removed)
+        from core.backend.views.match_view import send_lobby_card
+        await send_lobby_card(match_instance, ctx.send)
 
     @bot.command(name="declare", aliases=["dec"], help="Batting captain: declare your innings closed.")
     @commands.guild_only()

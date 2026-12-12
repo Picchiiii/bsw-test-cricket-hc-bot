@@ -193,7 +193,7 @@ def render_fixtures(t: dict, fixtures: list, names: dict, title: str = "Fixtures
 # ─────────────────────────────────────────────────────────── bracket
 def bracket_rounds(fixtures: list) -> list[list[dict]]:
     """Knockout fixtures grouped by round (earliest first), each round sorted by slot."""
-    ko = [f for f in fixtures if f["stage"] in logic.KNOCKOUT_STAGES or (f["stage"].startswith("r") and f["stage"][1:].isdigit())]
+    ko = [f for f in fixtures if f["stage"] in logic.KNOCKOUT_STAGES or (f["stage"].startswith("r") and f["stage"][1:].isdecimal())]
     rounds: dict[int, list] = {}
     for f in ko:
         rounds.setdefault(f["round"], []).append(f)

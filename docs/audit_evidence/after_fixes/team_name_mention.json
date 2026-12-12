@@ -1,0 +1,6 @@
+{
+  "reply": "Team A's name has been changed to **everyone**.",
+  "allowed_mentions_on_send": "None",
+  "bot_default_allowed_mentions": "<discord.AllowedMentions object at 0x000001D6179BFBF0>",
+  "create_bot_sets_allowed_mentions": true
+}

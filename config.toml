@@ -46,6 +46,13 @@ min_days = 1
 max_days = 5
 # Lobbies that never start are closed after this many minutes (0 = never)
 lobby_ttl_minutes = 30
+# Finished matches kept in memory so `+scorecard` etc. work in their channel right after the result
+# (one per channel; the oldest is dropped first, so memory stays bounded)
+recent_matches_kept = 200
+# +talk / /talk: a captain privately messages their players in action (batters or bowler).
+# Seconds a captain must wait between two messages, and the longest message allowed.
+talk_cooldown_seconds = 10
+talk_max_chars = 500
 # false = innings ends when one batter is left (spec "last man standing" rule)
 # true  = the last batter bats alone, innings ends when every batter is out
 last_man_bats = true

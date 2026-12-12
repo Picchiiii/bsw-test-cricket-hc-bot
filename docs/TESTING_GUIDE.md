@@ -33,26 +33,46 @@ production database (see `SECURITY_AUDIT_REPORT.md`, SEC-11).
 
 ```bash
 cd tests
-python -m pytest -q                       # 144 tests, about 2.5 minutes
+python -m pytest -q                       # 167 tests, under a minute (2.5.1)
 python -m pytest -q test_engine.py -x     # one file, stop at the first failure
 ```
 
 Lines that say `ERROR` in the log are expected: several tests make the bot fail on purpose. One
 `ProactorBasePipeTransport` message at the end on Windows is harmless teardown noise.
 
+Since 2.5.1 the suite includes the regression tests for every audit fix (see `BUG_FIX_LOG.md`):
+
+| File | Tests | What it covers |
+|---|---|---|
+| `test_audit_regressions.py` | 22 | Double start, `²` picks, toss redo and toss races, shop races, `@everyone`/role pings, clean team names, deleted channel at start-up, network error at start-up, `flush` without polling, bounded bookkeeping and `recent_matches`, bot removed from a server, `.env` not loaded on import, "1 wicket" |
+| `test_website_hardening.py` | 1 | `/api/health` hides values and the Node version and caches its write test; the dev server serves no repository files; frame-blocking headers in `vercel.json` (needs `node`) |
+
+```bash
+python -m pytest -q test_audit_regressions.py test_website_hardening.py
+```
+
 ## 3. The audit tests
 
 They live in `tests/audit/` and **do not run** with the normal suite: `tests/audit/conftest.py` ignores
-them unless `BSW_AUDIT=1` is set. Several of them **fail on purpose**: each one that fails reproduces a bug
-listed in `BUG_FIX_PRIORITY.md`. When that bug is fixed, its test should pass and can become a normal
-regression test.
+them unless `BSW_AUDIT=1` is set. On 2.5.0, 15 of them failed: each reproduced a bug listed in
+`BUG_FIX_PRIORITY.md`. Since the 2.5.1 fixes **all 39 pass**. A failure now is a regression.
+
+Three audit tests were corrected after the audit because they checked the wrong thing. Each docstring says
+why, and `BUG_FIX_LOG.md` has the details:
+
+* EC-05 (`test_host_can_be_substituted_out_of_their_own_lobby`) now checks the documented rule: the host
+  stays the host.
+* GS-07 (`test_unicode_superscript_digit_is_rejected_not_counted_as_afk`) now answers again after the
+  refusal, as a real player would.
+* `test_sustained_load_memory_and_bookkeeping_growth` lowers the finished-match cap to 30 and asserts it
+  holds, instead of a fixed "< 100".
 
 ```bash
 cd tests
 export BSW_AUDIT=1                                  # PowerShell: $env:BSW_AUDIT = "1"
 export BSW_AUDIT_OUT=../docs/audit_evidence         # where evidence JSON goes (default: tests/audit/results)
 
-python -m pytest -q -p no:cacheprovider audit/                                   # everything (~10 min)
+python -m pytest -q -p no:cacheprovider audit/                                   # everything (about 75 s on 2.5.1)
 python -m pytest -q -p no:cacheprovider audit/test_audit_gameplay_security.py    # rules, races, input
 python -m pytest -q -p no:cacheprovider audit/test_audit_edge_cases.py           # restarts, removed users
 python -m pytest -q -p no:cacheprovider audit/test_audit_performance.py          # timings
@@ -75,7 +95,8 @@ Two measurement scripts are kept in `tests/audit/tools/` (run them from `tests/`
 test.
 
 * `BSW_AUDIT=1 python audit/tools/flush_probe.py <folder>` measures how `Store.flush` waits and writes
-  `perf_flush_polling.json`.
+  `perf_flush_polling.json`. Use its wait times only: its `poll_iterations` count every `asyncio.sleep`
+  in the process, not only those in `flush`.
 * `python audit/tools/profile_matches.py > profile.txt` runs a cProfile of 10 simultaneous matches.
 
 Shared helpers are in `tests/audit/audit_util.py`:
@@ -150,7 +171,8 @@ The website has no npm packages, so there is nothing to audit there.
 
 * **pytest output:** `passed` / `failed` / `skipped`. An audit test that fails is a reproduced bug: read
   the assertion message, then the matching JSON file.
-* **Evidence files** (`BSW_AUDIT_OUT`, kept from this audit in `docs/audit_evidence/`): one JSON file per
+* **Evidence files** (`BSW_AUDIT_OUT`, kept from the audit in `docs/audit_evidence/`, and from the run after
+  the 2.5.1 fixes in `docs/audit_evidence/after_fixes/`): one JSON file per
   finding or measurement. Times are in milliseconds (`_ms`) or seconds (`_s`), memory in MB.
   * `balls_per_second`: how many balls all matches together played per second.
   * `queue_ms`: how long ready work waits for the event loop. Under 5 ms is fine.
@@ -160,7 +182,8 @@ The website has no npm packages, so there is nothing to audit there.
     means a leak.
 * **The reports** in `docs/`: `QA_TESTING_REPORT.md` (every test and its result),
   `SECURITY_AUDIT_REPORT.md`, `BUG_FIX_PRIORITY.md`, `CONCURRENCY_AND_STRESS_TEST_REPORT.md` and
-  `RECOMMENDED_FIXES.md`.
+  `RECOMMENDED_FIXES.md` (the audit, before the fixes); `FIX_IMPLEMENTATION_PLAN.md`, `BUG_FIX_LOG.md` and
+  `FINAL_QA_VERIFICATION_REPORT.md` (the fixes and the results after them).
 
 ## 9. When you fix an audit bug
 

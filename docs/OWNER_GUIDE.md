@@ -83,7 +83,7 @@ once, automatically, when the tournament finishes.
 | `+botstats` | Version, servers, uptime, gateway and database latency, matches in play / paused, lobbies, players in games, matches this week and all time, running tournaments, and the maintenance / blacklist / whitelist switches. |
 | `+resume force` | Resume a paused match or start the next day without waiting for both captains. |
 | `+tour takeover` | Become the host of this server's tournament (the old host stays an organiser). |
-| `+matches` • `+dump` • `+sync` • `+importprofile @user` | Every active match • state of the match in this channel • slash commands • merge a HandCricket profile JSON. |
+| `+matches` • `+dump` • `+sync` • `+importprofile @user` | Every active match • state of the match in this channel • register the slash commands again (the bot does it at start-up; the only one is `/talk`) • merge a HandCricket profile JSON. |
 
 The bot owner also counts as a captain for `+np` and `+sub`, and can `+pause` / `+resume` any match.
 
@@ -190,6 +190,9 @@ their own match with `+settings`, and tournaments have their own copies (`docs/T
 | `resume_confirm_seconds` | `120` | Time both captains have to confirm a `+resume` / next day before the request expires |
 | `sub_confirm_seconds` | `60` | Time the incoming player has to press Accept or Decline on a `+sub` request |
 | `afk_max_strikes` | `3` | Missed balls (in total per innings) before an AFK batter retires / an AFK bowler is replaced; the second time it's out (AFK), never the bowler's wicket / banned from bowling for the innings |
+| `recent_matches_kept` | `200` | Finished matches kept in memory so `+scorecard` and the like still work in their channel right after the result. The oldest is dropped first; older matches are still found by match id from the database |
+| `talk_cooldown_seconds` | `10` | Seconds a captain waits between two `+talk` / `/talk` messages |
+| `talk_max_chars` | `500` | The longest `+talk` / `/talk` message |
 | `squad_check_seconds` | `60` | When play resumes (next day / after a pause) the bot shows both squads for this long so captains can `+sub` absent players; **Start play** or `+resume` starts sooner. 0 = off |
 | `subs_during_match` | `true` | Allow `+sub` after the start (always allowed in the lobby) |
 | `max_subs_per_team` | `0` | Most substitutions per team per match (0 = no limit) |

@@ -68,9 +68,12 @@ def summarise(entries: list[dict], role: str) -> dict:
         if code == "A":
             t["afk"] += 1
         elif code == "NB":
+            # +1 to the bowler's figures, plus the batter's number (off the bat; it is not a ball faced)
             t["no_balls"] += 1
-            if role == "bowl":
-                t["runs"] += 1
+            bat_pick = int((b.get("pick") if role == "bat" else b.get("opp_pick")) or 0)
+            t["runs"] += bat_pick + (1 if role == "bowl" else 0)
+            t["fours"] += role == "bat" and bat_pick == 4
+            t["sixes"] += role == "bat" and bat_pick == 6
         elif code == "W":
             t["balls"] += 1
             t["outs"] += 1
@@ -321,7 +324,9 @@ def recent_line(b: dict, role: str, current_innings: int) -> str:
         # the fifth dot ball in an over: out, but not the bowler's wicket
         return head + (" → ❌ **OUT** (5th dot in the over)" if role == "bat" else " → batter out on a 5th dot (not your wicket)")
     if code == "NB":
-        return head + " → no-ball (+1, ball replayed)"
+        bat_pick = int((mine if role == "bat" else theirs) or 0)
+        return head + (f" → no-ball (+1 and {bat_pick} off the bat, ball replayed)" if bat_pick
+                       else " → no-ball (+1, ball replayed)")
     runs = int(code)
     word = {0: "dot", 4: "**FOUR**", 6: "**SIX**"}.get(runs, f"{runs} run{'s' if runs != 1 else ''}")
     if role == "bat" and runs != int(mine):

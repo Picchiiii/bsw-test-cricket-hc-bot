@@ -1,0 +1,35 @@
+{
+  "requests": 30,
+  "wall_s": 0.5,
+  "images_sent": 33,
+  "loop_lag_idle": {
+    "samples": 16,
+    "queue_ms": {
+      "mean_ms": 0.02,
+      "p95_ms": 0.04,
+      "p99_ms": 0.04,
+      "max_ms": 0.04
+    },
+    "timer_late_ms": {
+      "mean_ms": 7.75,
+      "p95_ms": 15.75,
+      "p99_ms": 15.75,
+      "max_ms": 15.75
+    }
+  },
+  "loop_lag_during_spam": {
+    "samples": 10,
+    "queue_ms": {
+      "mean_ms": 1.14,
+      "p95_ms": 5.87,
+      "p99_ms": 5.87,
+      "max_ms": 5.87
+    },
+    "timer_late_ms": {
+      "mean_ms": 0.34,
+      "p95_ms": 2.21,
+      "p99_ms": 2.21,
+      "max_ms": 2.21
+    }
+  }
+}

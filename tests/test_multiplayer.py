@@ -259,3 +259,67 @@ async def test_tournament_match_mode_setting():
     from core.tournament import schema
     assert schema.coerce("match_mode", "multi") == "multi"
     assert schema.SETTINGS["match_mode"]["default"] == "classic"
+
+
+def first_over_script(picks):
+    """Batters play `picks` (one per ball) in the first over of innings 1, then 1 a ball; bowlers always 6."""
+    def strategy(role, player, mi):
+        if role == "bowler":
+            return 6
+        if mi.innings == 1 and mi.overs == 0 and mi.balls_this_over < len(picks):
+            return picks[mi.balls_this_over]
+        return 1
+    return strategy
+
+
+def first_over_balls(mi):
+    """[(batter id, code)] of the first over of innings 1."""
+    first = min(o for inn, o, *_ in mi.ball_log if inn == 1)
+    return [(mi.ball_ids[bi], code) for inn, o, b, bi, wi, bp, wp, code in mi.ball_log
+            if inn == 1 and o == first and code not in ("A", "NB")]
+
+
+@run
+async def test_multiplayer_dots_are_shared_by_both_batters_in_an_over():
+    """4 dots per over between both batters: rotating the strike doesn't give anyone a fresh four."""
+    w, ch = await world()
+    a = make_players(w, ["A1", "A2", "A3", "A4"], strategy=first_over_script([0, 0, 1, 0, 0, 0]))
+    b = make_players(w, ["B1", "B2", "B3", "B4"], strategy=always(1))
+    mi = await w.setup_match(ch, a, b, overs=2, days=1, mode="multi")
+    await w.finish(mi)
+    balls = first_over_balls(mi)
+    # balls 1-2: first batter, 2 dots; ball 3: a single swaps the strike; balls 4-5: the partner's dots make
+    # 4 for the over; ball 6: the over's 5th dot is out, though the partner has played only 3 dots
+    assert [code for _, code in balls] == ["0", "0", "1", "0", "0", "W"], balls
+    assert balls[5][0] == balls[3][0] != balls[0][0]
+    card = mi.innings_scorecards[1]
+    check_card_consistency(card)
+    out = [r for r in card["batting"] if r.get("dismissal") == "four_zeros"]
+    assert [r["id"] for r in out] == [balls[5][0]]
+
+
+@run
+async def test_multiplayer_new_batter_carries_on_with_the_overs_dots():
+    """The count belongs to the over: a batter who comes in after the 5th dot has no dots left in that over."""
+    w, ch = await world()
+    a = make_players(w, ["A1", "A2", "A3", "A4"], strategy=first_over_script([0, 0, 0, 0, 0, 0]))
+    b = make_players(w, ["B1", "B2", "B3", "B4"], strategy=always(1))
+    mi = await w.setup_match(ch, a, b, overs=2, days=1, mode="multi")
+    await w.finish(mi)
+    balls = first_over_balls(mi)
+    assert [code for _, code in balls] == ["0", "0", "0", "0", "W", "W"], balls
+    assert balls[5][0] != balls[4][0]                       # the new batter, out on their first dot
+    # the next over starts a fresh count: the batters score again
+    nxt = [code for inn, o, b, bi, wi, bp, wp, code in mi.ball_log if inn == 1][6:8]
+    assert nxt and "W" not in nxt
+
+
+@run
+async def test_classic_new_batter_still_gets_a_fresh_dot_count():
+    """Classic is unchanged: the count is per batter, and a new batter starts at 0."""
+    w, ch = await world()
+    a = make_players(w, ["A1", "A2", "A3"], strategy=first_over_script([0, 0, 0, 0, 0, 0]))
+    b = make_players(w, ["B1", "B2", "B3"], strategy=always(1))
+    mi = await w.setup_match(ch, a, b, overs=2, days=1)
+    await w.finish(mi)
+    assert [code for _, code in first_over_balls(mi)] == ["0", "0", "0", "0", "W", "0"]

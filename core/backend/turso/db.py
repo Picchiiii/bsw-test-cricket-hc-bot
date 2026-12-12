@@ -17,8 +17,6 @@ import sqlite3
 import urllib.error
 import urllib.request
 
-from dotenv import load_dotenv
-
 try:  # httpx is preferred (connection pooling); urllib is the zero-dependency fallback
     import httpx
 except Exception:  # pragma: no cover - depends on environment
@@ -30,7 +28,8 @@ from core.config import config
 RETRYABLE = ((httpx.RemoteProtocolError, httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
              if httpx is not None else ())
 
-load_dotenv()
+# .env is loaded by main.py before anything is imported. It is not loaded here: importing this module (as the
+# tests do) must never pick up the production Turso credentials.
 logger = logging.getLogger(__name__)
 
 SCHEMA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "schemas.sql")

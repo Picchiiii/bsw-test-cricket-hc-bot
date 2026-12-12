@@ -1,10 +1,13 @@
 """In-match commands: who goes next (`np`), per-player match stats, timelines, previous overs, head-to-head,
 commentary, squads and the match situation."""
 import logging
+import time
 
+import discord
+from discord import app_commands
 from discord.ext import commands
 
-from core.backend.permissions import can_set_next, is_bot_owner
+from core.backend.permissions import can_set_next, captain_side, is_bot_owner
 from core.commands.squad import resolve_person
 from core.config import config
 from core.tournament import store as tstore
@@ -16,6 +19,64 @@ logger = logging.getLogger(__name__)
 P = config.prefix
 ROLE_WORDS = {"bat": "bat", "batting": "bat", "batter": "bat", "b": "bat",
               "bowl": "bowl", "bowling": "bowl", "bowler": "bowl", "w": "bowl"}
+
+
+# +talk / /talk: when each captain last sent a message (one cooldown for both forms, in memory)
+_talk_last: dict[int, float] = {}
+
+
+def talk_targets(mi, captain) -> tuple[list, str]:
+    """Who a captain's +talk goes to: their own team's batter(s) at the crease, or their own team's bowler.
+    Returns (players, what) with what = "batter", "batters" or "bowler"; ([], reason) when nobody."""
+    from core.backend.cpu import is_cpu
+    if mi is None or not mi.game_started or mi.phase != "innings":
+        return [], "There's no match in play in this channel right now."
+    side = captain_side(mi, captain)
+    if side is None:
+        return [], "Only a team's captain can use talk."
+    if side == mi.batting_turn:
+        people, what = list(mi.at_crease()), "batter"
+    else:
+        people, what = [mi.curr_bowler], "bowler"
+    people = [p for p in people if p is not None and p.id != captain.id and not is_cpu(p)]
+    if not people:
+        return [], f"None of your players is {what == 'bowler' and 'bowling' or 'batting'} right now (apart from you)."
+    return people, (what + "s" if len(people) > 1 else what)
+
+
+async def run_talk(bot, channel, captain, text: str) -> tuple[bool, str, str | None]:
+    """The rules of +talk and /talk. Returns (ok, reply to the captain, public notice for the channel or None)."""
+    mi = bot.active_matches.get(channel.id)
+    text = (text or "").strip()
+    limit = int(config.game.get("talk_max_chars", 500))
+    if not text:
+        return False, f"Write the message after the command, e.g. `{P}talk play straight, no risks`.", None
+    if len(text) > limit:
+        return False, f"That message is too long: {limit} characters at most.", None
+    people, what = talk_targets(mi, captain)
+    if not people:
+        return False, what, None
+    wait = float(config.game.get("talk_cooldown_seconds", 10))
+    left = _talk_last.get(captain.id, 0) + wait - time.monotonic()
+    if left > 0:
+        return False, f"⏳ Wait **{left:.0f}s** before sending another message to your players.", None
+    _talk_last[captain.id] = time.monotonic()
+    e = discord.Embed(title=f"📣 Message from your captain, {captain.name}", description=text, color=theme.GOLD)
+    e.set_footer(text=f"{mi.team_name('A')} v {mi.team_name('B')} • #{getattr(channel, 'name', '')}")
+    sent = []
+    for p in people:
+        try:
+            await p.send(embed=e)
+            sent.append(p.name)
+        except (discord.Forbidden, discord.HTTPException):
+            pass
+    if not sent:
+        return False, f"I couldn't DM your {what}: their Direct Messages are closed.", None
+    reply = f"✅ Sent to your {what} **{', '.join(sent)}**:\n> {text[:300]}"
+    if len(sent) < len(people):
+        reply += "\n(Someone's DMs are closed, so not everyone got it.)"
+    public = f"📣 **{captain.name}** (captain) sent a message to their {what}."
+    return True, reply, public
 
 
 def live(bot: commands.Bot):
@@ -268,7 +329,8 @@ def live(bot: commands.Bot):
         game = mi.game
         r = game.row(mi.curr_batsman) or {}
         lines = [f"{theme.BAT} **{mi.curr_batsman.name}**{' — on strike' if mi.is_multi else ''}: "
-                 f"{r.get('runs', 0)} ({r.get('balls', 0)}) • dots this over {mi.zeros_by_batsman}/4"]
+                 f"{r.get('runs', 0)} ({r.get('balls', 0)}) • dots this over {mi.zeros_by_batsman}/4"
+                 + (" (both batters)" if mi.is_multi else "")]
         if mi.is_multi:
             if mi.non_striker is not None:
                 n = game.row(mi.non_striker) or {}
@@ -297,7 +359,7 @@ def live(bot: commands.Bot):
             await ctx.send(f"Partnerships are for multiplayer matches (two batters bat together). "
                            f"Start one with `{P}create multi`.")
             return
-        want = int(args[0]) if args and str(args[0]).isdigit() else None
+        want = int(args[0]) if args and str(args[0]).isdecimal() else None
         if want is not None and want != mi.innings or mi.phase != "innings":
             n = want or max(mi.innings_scorecards or [0])
             card = mi.innings_scorecards.get(n)
@@ -317,3 +379,37 @@ def live(bot: commands.Bot):
                         theme.BLUE, footer=(f"Best: {best['runs']} for the {theme.ordinal(best['wicket'])} wicket"
                                             if best else f"{P}partnership <innings> for another innings"))
         await ctx.send(embed=e)
+
+    # ------------------------------------------------------------------ +talk and /talk
+    @bot.command(name="talk",
+                 help="Captain: send a private message to your players in action now: your batter(s) when you "
+                      "bat, your bowler when you bowl. talk <message>. Also /talk (only you see the reply).")
+    @commands.guild_only()
+    async def talk(ctx: commands.Context, *args):
+        ok, reply, public = await run_talk(ctx.bot, ctx.channel, ctx.author, " ".join(str(a) for a in args))
+        if not ok:
+            await ctx.send(reply)
+            return
+        # keep the text private: remove the captain's command message (needs Manage Messages; skipped if not)
+        try:
+            await ctx.message.delete()
+        except Exception:
+            pass
+        await ctx.send(public)
+
+    @app_commands.command(name="talk", description="Captain: privately message your batter(s) or bowler in this match")
+    @app_commands.guild_only()
+    @app_commands.describe(message="What to tell your players (only they see it)")
+    async def talk_slash(interaction: discord.Interaction, message: str):
+        packs = getattr(interaction.client, "packs", None)
+        off = packs.why_off("talk") if packs is not None else None
+        if off and not await interaction.client.is_owner(interaction.user):
+            await interaction.response.send_message(off, ephemeral=True)
+            return
+        ok, reply, public = await run_talk(interaction.client, interaction.channel, interaction.user, message)
+        await interaction.response.send_message(reply, ephemeral=True)
+        if ok:
+            await interaction.channel.send(public)
+
+    bot.tree.add_command(talk_slash)
+    bot.talk_slash = talk_slash      # for tests

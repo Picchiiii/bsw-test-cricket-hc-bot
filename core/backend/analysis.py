@@ -104,10 +104,12 @@ def analyse(matches: list[list], role: str) -> dict:
                 follow.setdefault(prev, Counter())[pick] += 1
             prev, prev_innings = pick, innings
             if code == "NB":
+                # +1 for the no-ball, plus the batter's number off the bat (not a ball faced)
                 no_balls += 1
-                if role == "bowl":
-                    runs += 1
-                    runs_on[pick] += 1
+                off_bat = int((pick if role == "bat" else opp) or 0)
+                r = off_bat + (1 if role == "bowl" else 0)
+                runs += r
+                runs_on[pick] += r
                 continue
             balls += 1
             if code == "W":

@@ -58,6 +58,7 @@ class BatBallView(discord.ui.View):
             return
         # Nobody chose: clear the toss so the host can redo it.
         self.match_instance.toss_winner = None
+        self.match_instance.toss_in_progress = False
         if self.message:
             try:
                 await self.message.edit(
@@ -98,6 +99,7 @@ class BatBallView(discord.ui.View):
 
         mi.toss_decision = decision
         mi.match_settings['team_batting_first'] = decision
+        mi.toss_in_progress = False        # the toss is complete
         toss_winner_name = (
             mi.team_settings["Team A name"]
             if toss_winner_is_teamA

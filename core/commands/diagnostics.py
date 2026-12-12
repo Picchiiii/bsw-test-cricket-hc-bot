@@ -59,7 +59,7 @@ def diagnostics(bot: commands.Bot):
     async def logs(ctx: commands.Context, *args):
         count, level, words = 25, "INFO", []
         for a in args:
-            if str(a).isdigit():
+            if str(a).isdecimal():
                 count = max(1, min(200, int(a)))
             elif str(a).upper() in LEVEL_ORDER or str(a).upper() == "WARN":
                 level = "WARNING" if str(a).upper() == "WARN" else str(a).upper()
@@ -83,7 +83,7 @@ def diagnostics(bot: commands.Bot):
     @bot.command(name="errors", aliases=["errs"], hidden=True, help="Owner: recent error reports. errors [count] [all]")
     @commands.is_owner()
     async def errors(ctx: commands.Context, *args):
-        count = next((max(1, min(25, int(a))) for a in args if str(a).isdigit()), 10)
+        count = next((max(1, min(25, int(a))) for a in args if str(a).isdecimal()), 10)
         show_all = any(str(a).lower() == "all" for a in args)
         where = "" if show_all else "WHERE resolved = 0 "
         rows = await bot.db.fetch(f"SELECT id, kind, message, where_, count, last_seen, resolved FROM bot_errors {where}"
@@ -100,7 +100,7 @@ def diagnostics(bot: commands.Bot):
     @bot.command(name="error", aliases=["err"], hidden=True, help="Owner: one error report in full. error <id> [resolve]")
     @commands.is_owner()
     async def error(ctx: commands.Context, error_id: str = None, action: str = None):
-        if not error_id or not error_id.lstrip("#").isdigit():
+        if not error_id or not error_id.lstrip("#").isdecimal():
             await ctx.send(f"Usage: `{P}error <id> [resolve]` — see `{P}errors` for ids.")
             return
         eid = int(error_id.lstrip("#"))

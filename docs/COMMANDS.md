@@ -23,12 +23,12 @@ The bot owner can also do everything a captain or host can.
 | `+mode [classic\|multi]` | `gamemode`, `gm` | The two match modes. In a lobby, the host switches it: `+mode multi`. Switching resets `last_man_bats` to that mode's default | anyone to see; host to switch (before the start) |
 | `+join` | `j` | Join the lobby. `+join rep` joins as a representative (R). `+join sub A\|B` waits on a team's bench | anyone |
 | `+leave` | `l` | Leave before the start | player |
-| `+players` | `pl`, `lobby`, `matchinfo`, `mi` | In the lobby: the lobby card and teams. During a match: score, situation, both squads, every setting and a **Match page** button | anyone |
+| `+players` | `pl`, `lobby`, `matchinfo`, `mi` | In the lobby: the lobby card and teams with the lobby buttons (the same as `+create`; only the newest card keeps them). During a match: score, situation, both squads, every setting and a **Match page** button | anyone |
 | `+set_overs <n>` | `so` | Overs per day | host |
 | `+stday <n>` | `sd`, `set_days` | Number of days | host |
-| `+change_team_name <A\|B> <name>` | `ctn` | Rename a team | host |
+| `+change_team_name <A\|B> <name>` | `ctn` | Rename a team. A captain renames only their own team and may leave out the letter (`+ctn Lions`) | host; a captain for their own team |
 | `+change_captain <A\|B> @user` | `cc` | Change a captain | host or that captain |
-| `+swap @a @b` | `sw` | Swap two players between the teams | host |
+| `+swap <@a\|n> <@b\|n>` | `sw` | Swap two players between the teams, by mention or by lobby number: `+swap 1 5` = 1st of Team A with 5th of Team B; next to a mention, a number is a place in the other team | host |
 | `+kick @user` | `k` | Remove a player | host; a captain for their own team |
 | `+lock_lobby` / `+unlock_lobby` | `ll` / `ul` | Stop or allow new players joining | host |
 | `+change_host @user` | `ch` | Hand over host | host |
@@ -50,7 +50,7 @@ The card shows the tournament name, match number and stage for tournament fixtur
 
 | Command | Aliases | What it does | Who |
 |---|---|---|---|
-| `+toss` | `t` | Start the toss (or press **Toss**) | host, either captain |
+| `+toss` | `t` | Start the toss (or press **Toss**). Once decided, it says who bats first; it runs again only if a captain changed or nobody answered in time | host, either captain |
 | `+start` | `s` | Start the match (or press **Start**) | host |
 | `+nextplayer [@player]` | `np`, `sendnext`, `nextbat`, `nextbowl` | For a batting-side player: they bat next. For a bowling-side player: they bowl the next over. Can bring back a batter who retired AFK. With no player, the captain gets the menu for their side (`+nextbat` / `+nextbowl` choose the side) | that side's captain, owner |
 | `+declare` | `dec` | Declare the innings closed (not in the 4th innings, after the minimum overs) | batting captain |
@@ -83,6 +83,7 @@ The card shows the tournament name, match number and stage for tournament fixtur
 | `+required` | `req`, `need`, `situation` | Runs needed, wickets left, overs left today and in the match | anyone |
 | `+strike` | `crease`, `onstrike` | Who is batting (in multiplayer: who is on strike and the non-striker, with the partnership), who is bowling, and the dots this over | anyone |
 | `+partnership [innings]` | `pship`, `partners`, `partnerships` | Multiplayer: every partnership of the innings, the unbroken one last | anyone |
+| `+talk <message>` (and the slash command `/talk`) | — | DM your own players in action: your batter(s) when your team bats (both in multiplayer), your bowler when it bowls. The channel gets one notice without the text; `/talk` answers only you. 10 s cooldown (`talk_cooldown_seconds`) | captain |
 | **Bat** / **Bowl** buttons | | On the live scoreboard: the last 6 inputs of the batter (or bowler) in now — what they picked, what the other player picked, and the result, with the wicket ball marked. Only the person who pressed sees it | anyone |
 
 ## 4. Stats and profile

@@ -221,7 +221,11 @@ async def test_cancel_one_match_others_continue_and_one_crash_is_contained():
     crasher.game.resolve_ball = boom
     # 2. abandon match #1 while it is mid-over
     await w.cmd("yeet", victim.host, vch)
-    await w.click(vch.messages[-1], victim.host, "Yes")
+    # the yeet prompt, not whatever the running match posted after it (corrected in 2.6.0: messages[-1] was
+    # only the prompt by timing luck)
+    from core.backend.views.yeet_view import YeetMatchView
+    prompt = next(m for m in reversed(vch.messages) if isinstance(m.view, YeetMatchView))
+    await w.click(prompt, victim.host, "Yes")
 
     others = matches[2:]
     await asyncio.gather(*(w.finish(mi, timeout=120) for mi, *_ in others))
@@ -422,6 +426,11 @@ async def test_sustained_load_memory_and_bookkeeping_growth():
     random.seed(5)
     w = World()
     await w.setup()
+    # Corrected after the audit: the fix keeps the ids of the last FINISHED_REMEMBERED finished matches on
+    # purpose (so a late save of a finished match is refused). A cap of 1000 can't be seen with 100 matches,
+    # so the cap is lowered here to prove it holds (asserted below), instead of a fixed "< 100".
+    cap = 30
+    w.bot.store.FINISHED_REMEMBERED = cap
     waves = []
     meter = Meter()
     meter.start()
@@ -442,4 +451,4 @@ async def test_sustained_load_memory_and_bookkeeping_growth():
     save_evidence("sustained_load", {"waves": waves, "resources": m})
     # bookkeeping that grows by one entry per finished match, forever, is a slow leak in a long-running bot
     assert waves[-1]["store._version"] < 100, waves[-1]
-    assert waves[-1]["store._finished"] < 100, waves[-1]
+    assert all(x["store._finished"] <= cap for x in waves), waves         # bounded, never one per match for ever
